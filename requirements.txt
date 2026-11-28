@@ -1,2 +1,4 @@
-# Download da base principal (demais dependências entram nas próximas tarefas).
+# Ingestão Kaggle e API SGS/BCB (demais dependências entram nas próximas tarefas).
 kagglehub==1.0.3
+requests==2.34.2
+urllib3==2.8.0
