@@ -75,7 +75,7 @@ Os scripts em `src/database/` seguem o estilo dos exemplos de [teste de conexão
 | --- | --- |
 | `src/database/config.py` | Ler a configuração compartilhada do `.env` ou das variáveis de ambiente |
 | `src/database/testar_conexao.py` | Conferir conexão, usuário e versão no banco administrativo |
-| `src/database/inicializar_banco.py` | Criar o banco `financeiro`, se necessário, e criar e verificar os quatro schemas |
+| `src/database/inicializar_banco.py` | Criar o banco `financeiro`, remover `public` somente se vazio e criar e verificar os quatro schemas |
 | `.env.example` | Documentar os parâmetros de conexão sem uma senha real |
 
 O ambiente local utiliza o PostgreSQL 18 nativo do Windows em `127.0.0.1:5432`, já instalado. O Docker não estava disponível nesta execução; a opção arquitetural de PostgreSQL via Docker permanece prevista. A conexão é configurável, permitindo reutilizar os scripts no contêiner futuramente. Não foi criado arquivo DuckDB.
@@ -89,13 +89,25 @@ Execute a partir da raiz:
 .\.venv311\Scripts\python.exe -m src.database.inicializar_banco
 ```
 
-O script consulta `pg_database` antes de criar o banco e usa `CREATE SCHEMA IF NOT EXISTS`. A criação dos quatro schemas é transacional; reexecutar preserva bancos, schemas e dados existentes. A criação do banco ocorre separadamente, com `autocommit`, pois PostgreSQL não permite `CREATE DATABASE` em uma transação. Se a etapa dos schemas falhar, o banco pode permanecer criado; a reexecução retoma a inicialização sem recriá-lo.
+O script consulta `pg_database` antes de criar o banco, executa `DROP SCHEMA IF EXISTS public RESTRICT` e usa `CREATE SCHEMA IF NOT EXISTS` para os quatro schemas do projeto. `RESTRICT` impede a remoção de `public` quando houver objetos ou dependências; nesse caso, o script interrompe a inicialização com uma mensagem explicativa, sem usar `CASCADE`. A remoção do schema vazio e a criação dos quatro schemas ocorrem na mesma transação, desfeita em caso de falha. Reexecutar preserva os dados existentes nas camadas e aceita que `public` já esteja ausente.
+
+A criação do banco ocorre separadamente, com `autocommit`, pois PostgreSQL não permite `CREATE DATABASE` em uma transação. Se a etapa dos schemas falhar, o banco pode permanecer criado; a reexecução retoma a inicialização sem recriá-lo. Os bancos administrativos e templates não podem ser usados como destino da inicialização.
 
 Inicialização local conferida em 28/11/2026: banco `financeiro` e schemas `bronze`, `silver`, `gold` e `ml_outputs`. Esta tarefa não cria tabelas nem carrega os arquivos de `data/raw/`.
 
 **Atualização manual de Isabela em 28/11/2026:** o schema `public` foi removido do banco `financeiro`. A ausência de `public` e a presença dos quatro schemas do projeto foram confirmadas por consulta ao catálogo do PostgreSQL. As tabelas do pipeline deverão usar nomes qualificados, como `bronze.contratos`, em vez de depender do schema padrão.
 
-O script de inicialização preserva esse estado ao ser reexecutado: não recria `public` nem remove schemas. Em um banco novo, `public` pode ser herdado do template padrão do PostgreSQL; sua remoção manual no ambiente atual é uma ação distinta da criação dos quatro schemas e está registrada aqui como parte do histórico de configuração local.
+A remoção manual acima registra o histórico do ambiente. A inicialização agora reproduz automaticamente a ausência de `public` em bancos novos quando ele estiver vazio, inclusive quando for herdado do template padrão do PostgreSQL. Não é necessário removê-lo manualmente nesse caso. As tabelas e demais objetos das camadas existentes são preservados.
+
+Os testes de integração em `tests/test_inicializar_banco.py` verificam esse comportamento em bancos temporários próprios, incluindo preservação de uma tabela em `public` e reexecução sem perda de dados. Para executá-los localmente com a conta configurada no `.env`:
+
+```powershell
+$env:RUN_POSTGRES_TESTS = '1'
+.\.venv311\Scripts\python.exe -m unittest discover -s tests -p test_inicializar_banco.py -v
+Remove-Item Env:RUN_POSTGRES_TESTS
+```
+
+Esses testes criam e removem apenas bancos temporários com o prefixo `test_risco_public_`; não usam `financeiro` como banco de teste.
 
 ## Continuidade no VS Code
 
