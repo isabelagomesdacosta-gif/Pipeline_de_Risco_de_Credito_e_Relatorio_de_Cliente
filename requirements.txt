@@ -1,0 +1,2 @@
+# Download da base principal (demais dependências entram nas próximas tarefas).
+kagglehub==1.0.3
