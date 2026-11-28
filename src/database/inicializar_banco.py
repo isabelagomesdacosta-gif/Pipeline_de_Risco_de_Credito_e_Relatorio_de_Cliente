@@ -1,4 +1,4 @@
-"""Cria o banco financeiro e os quatro schemas, preservando objetos existentes.
+"""Cria o banco e seus schemas e remove public somente quando estiver vazio.
 
 Referência didática: conexao_postgresql/02_criar_banco.py, do repositório
 clebsonsouza-ctrl/analise_dados_python_t7.
@@ -36,10 +36,22 @@ def criar_banco() -> str:
 
 
 def criar_schemas(nome_banco: str) -> list[str]:
-    """Cria e verifica os schemas em uma transação no banco do projeto."""
+    """Remove public vazio e cria os schemas na mesma transação."""
+    if nome_banco in {get_maintenance_database(), "template0", "template1"}:
+        raise ValueError("Use um banco de projeto separado dos bancos administrativos.")
     with closing(psycopg2.connect(**get_db_config(nome_banco))) as conexao:
         with conexao:
             with conexao.cursor() as cursor:
+                # RESTRICT impede a exclusão se houver objetos ou dependências.
+                # Em caso de falha, o contexto da conexão desfaz a transação.
+                try:
+                    cursor.execute("DROP SCHEMA IF EXISTS public RESTRICT;")
+                except psycopg2.errors.DependentObjectsStillExist as exc:
+                    raise RuntimeError(
+                        "O schema public contém objetos ou dependências; "
+                        "a inicialização foi interrompida sem removê-los. "
+                        "Revise esses objetos manualmente antes de executar novamente."
+                    ) from exc
                 for schema in SCHEMAS:
                     cursor.execute(
                         sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema))
@@ -58,6 +70,7 @@ def criar_schemas(nome_banco: str) -> list[str]:
 def main() -> None:
     nome_banco = criar_banco()
     schemas = criar_schemas(nome_banco)
+    print("Schema public ausente; nenhum objeto existente foi excluído.")
     print(f"Schemas confirmados em {nome_banco}: {', '.join(schemas)}")
     print("Inicialização concluída. Nenhuma tabela ou dado foi carregado.")
 
