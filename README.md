@@ -88,6 +88,47 @@ Por exemplo, cada linha pode representar um contrato de crédito, com colunas co
 - **Variáveis de entrada (features):** informações que o modelo usa para fazer a previsão, disponíveis no momento da avaliação de risco.
 - **Variável alvo (target):** resultado que o modelo aprende a prever. No treinamento, indica se houve inadimplência dentro de um período de acompanhamento a ser definido. O alvo não pode ser usado como variável de entrada; na aplicação a novos casos, o resultado futuro ainda é desconhecido.
 
+### BCB, SGS e séries temporais
+
+**BCB** significa Banco Central do Brasil. **SGS** é seu Sistema Gerenciador de Séries Temporais, que disponibiliza indicadores identificados por códigos numéricos, como `4390`, `433` e `21082`. O código identifica a série, não seu valor.
+
+Uma **série temporal** é uma sequência de observações associadas a datas ou períodos. As três séries coletadas no projeto são mensais: cada observação corresponde a uma competência, isto é, ao mês de referência do indicador. A data de publicação pode ser posterior à competência; a data em que nosso script consulta a API é uma terceira informação, a data de coleta.
+
+| Código SGS | Indicador | O que o valor mensal representa | Papel no projeto |
+| --- | --- | --- | --- |
+| `4390` | Selic acumulada no mês | Taxa efetiva acumulada no mês, em % a.m. | Contexto do ambiente de juros |
+| `433` | IPCA — variação mensal | Variação média dos preços entre um mês e o anterior, em % | Contexto da inflação e do poder de compra |
+| `21082` | Inadimplência da carteira de crédito — Total | Percentual do saldo da carteira enquadrado no critério de atraso superior a 90 dias | Contexto da inadimplência observada do mercado |
+
+#### Série 4390 — Selic acumulada no mês
+
+- **Conceito:** Selic é a taxa básica de juros da economia brasileira; a sigla se refere ao Sistema Especial de Liquidação e de Custódia. A série `4390` apresenta a taxa Selic efetiva acumulada no mês.
+- **Unidade e periodicidade:** percentual ao mês (% a.m.), com observações mensais.
+- **Como interpretar:** um valor hipotético de `1,00` representa uma taxa acumulada de 1% naquele mês. Não representa a meta anual da Selic anunciada nas decisões de política monetária nem a taxa cobrada diretamente em um contrato de crédito pessoal.
+- **Uso no projeto:** contextualizar o patamar de juros no período. Seu efeito sobre o risco de inadimplência deve ser investigado, sem presumir uma relação causal automática.
+
+Fonte: [BCB — SGS 4390, Selic acumulada no mês](https://dadosabertos.bcb.gov.br/dataset/4390-taxa-de-juros---selic-acumulada-no-mes).
+
+#### Série 433 — IPCA mensal
+
+- **Conceito:** IPCA significa Índice Nacional de Preços ao Consumidor Amplo. É calculado pelo Instituto Brasileiro de Geografia e Estatística (IBGE) e mede a variação média dos preços de bens e serviços consumidos pelas famílias da população abrangida. O SGS disponibiliza sua variação mensal na série `433`.
+- **Unidade e periodicidade:** variação percentual mensal (%), com observações mensais. Não é o número-índice nem a inflação acumulada em 12 meses.
+- **Como interpretar:** um valor hipotético de `0,50` indica aumento médio de preços de 0,5% em relação ao mês anterior. A variação é uma média: os preços não sobem todos na mesma proporção e a inflação vivenciada por cada família pode ser diferente.
+- **Uso no projeto:** contextualizar a pressão dos preços sobre o orçamento e o poder de compra. A inflação não determina, isoladamente, se uma pessoa ficará inadimplente.
+
+Fontes: [BCB — identificação da série SGS 433](https://www3.bcb.gov.br/sgspub/consultarvalores/consultarValoresSeries.do?method=consultarSeries&series=433) e [IBGE — IPCA](https://www.ibge.gov.br/indicadores/ipca.html).
+
+#### Série 21082 — Inadimplência da carteira total
+
+- **Conceito:** percentual da carteira de crédito do Sistema Financeiro Nacional (SFN) com pelo menos uma parcela atrasada por mais de 90 dias. Inclui os segmentos de crédito livre e direcionado, definidos a seguir.
+- **Unidade e periodicidade:** percentual do saldo da carteira (%), com observações mensais. Não é a contagem percentual de clientes ou uma probabilidade futura individual.
+- **Como interpretar:** um valor hipotético de `5,00` indica que 5% do saldo da carteira está enquadrado no critério da série. Não significa necessariamente que 5% das pessoas estejam inadimplentes.
+- **Uso no projeto:** fornecer contexto agregado de mercado. O rótulo correto é “carteira total”; “inadimplência de recursos livres” não corresponde ao código `21082`. A comparação com o dataset Kaggle exige conferir população, definição do alvo e período.
+
+Fonte: [BCB — SGS 21082, inadimplência da carteira de crédito total](https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total).
+
+As três séries são variáveis de contexto econômico, não características individuais dos clientes. Seu uso como entrada do modelo depende da existência de datas reais compatíveis e de informações já publicadas no momento da avaliação. Sem essa correspondência, seu uso será limitado ao contexto do relatório, conforme as condições de enriquecimento macroeconômico do projeto.
+
 ### Carteira de crédito e saldo
 
 **Carteira de crédito** é o conjunto de operações de empréstimo e financiamento de uma instituição ou do segmento analisado. **Saldo da carteira** é o valor dessas operações ainda em aberto na data de referência; ele não equivale ao valor de novos empréstimos concedidos naquele mês.
