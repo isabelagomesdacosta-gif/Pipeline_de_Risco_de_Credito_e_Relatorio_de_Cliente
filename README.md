@@ -53,6 +53,20 @@ Crie o ambiente virtual apenas se ainda não existir. O script consulta a versã
 
 Download conferido em 28/11/2026: versão 1 do dataset, arquivo `credit_risk_dataset.csv`, 32.581 registros, 12 colunas e 1.804.682 bytes. A cópia local foi comparada com o original no cache e é idêntica. SHA-256: `ce3c6d2167717bf1627d1c0c81cbccd28323cd4aa7b96d542599366d5ff6aac8`. Nenhuma limpeza ou transformação foi aplicada. Uma execução futura pode obter uma versão mais recente; estes números identificam somente o download conferido nesta data.
 
+## Coleta das séries do BCB/SGS
+
+O script `src/ingestion/fetch_bcb_api.py` consulta as séries `4390` (Selic acumulada no mês), `433` (variação mensal do IPCA) e `21082` (inadimplência da carteira total). O intervalo deve ser informado explicitamente; ele não representa uma safra de contratos do Kaggle.
+
+**Correção do enunciado:** conforme o [catálogo oficial do BCB](https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total), a série `21082` inclui crédito livre e direcionado. Mantivemos o código solicitado, com o nome correto; ele não deve ser apresentado como indicador exclusivo de recursos livres.
+
+```powershell
+.\.venv311\Scripts\python.exe src/ingestion/fetch_bcb_api.py --data-inicial 2020-01-01 --data-final 2025-12-31
+```
+
+Cada execução salva uma pasta própria em `data/raw/bcb/<instante-da-coleta-UTC>/`, contendo `sgs_4390.json`, `sgs_433.json`, `sgs_21082.json` e `manifesto.json`. Os JSONs preservam o conteúdo retornado pela API, sem converter valores ou datas. O manifesto registra códigos, descrições, intervalo, URLs consultadas, quantidades e checksums SHA-256. A data da observação é a competência do indicador; o instante da coleta não informa quando ele foi originalmente publicado.
+
+A coleta usa timeout, até três novas tentativas para falhas transitórias e validação de resposta, datas, valores e duplicatas. As três séries são consultadas e validadas antes de iniciar a gravação; falhas são informadas com código de saída diferente de zero. Não há limpeza de dados, carga no banco ou cruzamento com contratos nesta etapa. Os resultados ficam fora do Git pela regra de `data/raw/` no `.gitignore`.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
@@ -73,6 +87,38 @@ Por exemplo, cada linha pode representar um contrato de crédito, com colunas co
 
 - **Variáveis de entrada (features):** informações que o modelo usa para fazer a previsão, disponíveis no momento da avaliação de risco.
 - **Variável alvo (target):** resultado que o modelo aprende a prever. No treinamento, indica se houve inadimplência dentro de um período de acompanhamento a ser definido. O alvo não pode ser usado como variável de entrada; na aplicação a novos casos, o resultado futuro ainda é desconhecido.
+
+### Carteira de crédito e saldo
+
+**Carteira de crédito** é o conjunto de operações de empréstimo e financiamento de uma instituição ou do segmento analisado. **Saldo da carteira** é o valor dessas operações ainda em aberto na data de referência; ele não equivale ao valor de novos empréstimos concedidos naquele mês.
+
+### Crédito com recursos livres e crédito direcionado
+
+| Termo | Significado | Exemplos para contextualização |
+| --- | --- | --- |
+| Recursos livres | Operações cujas taxas são negociadas entre a instituição e o tomador em condições de mercado, sem o enquadramento específico dos recursos direcionados | Crédito pessoal e cheque especial são exemplos usuais |
+| Recursos direcionados | Operações sujeitas a regras específicas de destinação ou vinculadas a recursos orçamentários, no contexto de políticas de financiamento | Linhas enquadradas de crédito rural, habitacional e de investimento |
+| Carteira total | Agregado que reúne os segmentos livre e direcionado no universo estatístico da série | A série SGS `21082` considera os dois segmentos |
+
+“Livre” não significa crédito sem regulação, gratuito ou sem análise de risco. “Direcionado” também não significa necessariamente empréstimo concedido por banco público: o enquadramento depende da operação e de suas regras, e não apenas da natureza da instituição. Os exemplos acima ajudam a entender os segmentos; a classificação de uma operação específica exige verificar a modalidade e o enquadramento.
+
+Fonte conceitual: [BCB — Relatório de Economia Bancária 2023, glossário](https://bcb.gov.br/content/publicacoes/relatorioeconomiabancaria/reb2023p.pdf).
+
+### Inadimplência e definição de default
+
+**Inadimplência** significa descumprimento das condições de pagamento. O critério usado para medi-la precisa ser explicitado. Na série `21082`, o BCB considera o percentual da carteira com pelo menos uma parcela atrasada por mais de 90 dias, incluindo crédito livre e direcionado. O conceito e a abrangência estão no [catálogo oficial da série](https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total).
+
+Essa taxa se refere ao saldo da carteira, não à simples contagem de clientes. Um valor hipotético de 5% não significa automaticamente que 5 em cada 100 pessoas estejam inadimplentes. A taxa total também não é a média aritmética simples das taxas dos segmentos: seus diferentes saldos influenciam o agregado.
+
+**Default** é o evento de inadimplência definido para uma análise ou modelo. No dataset Kaggle, a coluna `loan_status` é o alvo indicado, mas não devemos presumir que tenha o mesmo critério de atraso superior a 90 dias adotado pelo BCB. Essa equivalência depende de documentação da fonte e, se não puder ser verificada, será registrada como limitação.
+
+### Indicador agregado, risco individual e referência de comparação
+
+Um **indicador agregado** resume um conjunto de operações. A série `21082` descreve a inadimplência observada da carteira total no universo do BCB. O **risco individual previsto** é uma estimativa do modelo para um registro, condicionada às suas informações e à definição de alvo e horizonte de previsão.
+
+Uma **referência de comparação (benchmark)** serve para contextualizar resultados, mas exige verificar população, modalidade, período, definição de inadimplência e forma de cálculo. Por exemplo, não é válido concluir que um cliente com probabilidade prevista de 20% tem “quatro vezes o risco do mercado” apenas porque o indicador agregado é 5%: uma probabilidade futura individual e uma proporção observada de saldos não são diretamente equivalentes.
+
+**Aplicação no projeto:** manter `21082` como contexto da carteira total, com o rótulo correto. Comparações específicas com crédito pessoal ou somente recursos livres exigem selecionar e validar outra série adequada. Nenhum código de série será substituído automaticamente por essa explicação.
 
 ## Prevenção de vazamento de dados
 
