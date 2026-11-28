@@ -67,17 +67,62 @@ Cada execução salva uma pasta própria em `data/raw/bcb/<instante-da-coleta-UT
 
 A coleta usa timeout, até três novas tentativas para falhas transitórias e validação de resposta, datas, valores e duplicatas. As três séries são consultadas e validadas antes de iniciar a gravação; falhas são informadas com código de saída diferente de zero. Não há limpeza de dados, carga no banco ou cruzamento com contratos nesta etapa. Os resultados ficam fora do Git pela regra de `data/raw/` no `.gitignore`.
 
+## Inicialização local do PostgreSQL
+
+Os scripts em `src/database/` seguem o estilo dos exemplos de [teste de conexão](https://github.com/clebsonsouza-ctrl/analise_dados_python_t7/blob/main/conexao_postgresql/01_teste_conexao.py) e [criação de banco](https://github.com/clebsonsouza-ctrl/analise_dados_python_t7/blob/main/conexao_postgresql/02_criar_banco.py) do repositório do Clebson: configuração separada, conexão com `psycopg2`, cursor e comandos SQL. A senha fica no `.env` local, fora do versionamento.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/database/config.py` | Ler a configuração compartilhada do `.env` ou das variáveis de ambiente |
+| `src/database/testar_conexao.py` | Conferir conexão, usuário e versão no banco administrativo |
+| `src/database/inicializar_banco.py` | Criar o banco `financeiro`, se necessário, e criar e verificar os quatro schemas |
+| `.env.example` | Documentar os parâmetros de conexão sem uma senha real |
+
+O ambiente local utiliza o PostgreSQL 18 nativo do Windows em `127.0.0.1:5432`, já instalado. O Docker não estava disponível nesta execução; a opção arquitetural de PostgreSQL via Docker permanece prevista. A conexão é configurável, permitindo reutilizar os scripts no contêiner futuramente. Não foi criado arquivo DuckDB.
+
+Para reproduzir, instale as dependências de `requirements.txt`. Se ainda não existir `.env`, copie `.env.example` para `.env` e preencha a senha local. A conta precisa de permissão para criar o banco; se ele já existir, precisa de permissão para criar schemas nele. A configuração de desenvolvimento usa a conta local informada, não uma conta de produção.
+
+Execute a partir da raiz:
+
+```powershell
+.\.venv311\Scripts\python.exe -m src.database.testar_conexao
+.\.venv311\Scripts\python.exe -m src.database.inicializar_banco
+```
+
+O script consulta `pg_database` antes de criar o banco e usa `CREATE SCHEMA IF NOT EXISTS`. A criação dos quatro schemas é transacional; reexecutar preserva bancos, schemas e dados existentes. A criação do banco ocorre separadamente, com `autocommit`, pois PostgreSQL não permite `CREATE DATABASE` em uma transação. Se a etapa dos schemas falhar, o banco pode permanecer criado; a reexecução retoma a inicialização sem recriá-lo.
+
+Inicialização local conferida em 28/11/2026: banco `financeiro` e schemas `bronze`, `silver`, `gold` e `ml_outputs`. Esta tarefa não cria tabelas nem carrega os arquivos de `data/raw/`.
+
+**Atualização manual de Isabela em 28/11/2026:** o schema `public` foi removido do banco `financeiro`. A ausência de `public` e a presença dos quatro schemas do projeto foram confirmadas por consulta ao catálogo do PostgreSQL. As tabelas do pipeline deverão usar nomes qualificados, como `bronze.contratos`, em vez de depender do schema padrão.
+
+O script de inicialização preserva esse estado ao ser reexecutado: não recria `public` nem remove schemas. Em um banco novo, `public` pode ser herdado do template padrão do PostgreSQL; sua remoção manual no ambiente atual é uma ação distinta da criação dos quatro schemas e está registrada aqui como parte do histórico de configuração local.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
 - As extensões Codex, GitHub Pull Requests e GitHub Actions foram verificadas na preparação do ambiente.
 - O PostgreSQL 18 nativo do Windows foi instalado e respondeu na porta `5432` durante a preparação. A opção da stack acima é PostgreSQL via Docker; o contêiner ainda precisa ser preparado. Verificar o uso da porta antes de iniciá-lo.
-- O ambiente Python 3.11 foi criado e o download da base Kaggle foi concluído e conferido. Próximas tarefas: coletar os indicadores do BCB e preparar a carga Bronze conforme o cronograma. A disponibilidade do Docker e a conexão do dbt ainda precisam ser verificadas; os metadados das fontes, a unidade de análise e a definição operacional de inadimplência ainda precisam ser validados.
+- O ambiente Python 3.11, o download Kaggle, a coleta BCB e a inicialização do PostgreSQL local com os quatro schemas foram conferidos. Próxima tarefa: preparar a carga Bronze conforme o cronograma. Docker e conexão do dbt ainda precisam ser preparados; a unidade de análise e a definição operacional de inadimplência ainda precisam ser validadas.
 - Manter no desenvolvimento e na documentação as regras de prevenção de vazamento de dados descritas abaixo.
 
 ## Glossário e conceitos do projeto
 
 A documentação explica as siglas na primeira ocorrência e relaciona os termos técnicos ao negócio, para que pessoas sem experiência prévia em crédito ou aprendizado de máquina também possam acompanhar a análise.
+
+### Banco de dados e schema
+
+Um **banco de dados** reúne os objetos e dados de uma aplicação no servidor PostgreSQL. Um **schema** é um espaço de organização dentro desse banco, que agrupa objetos como tabelas e views. A forma `bronze.contratos`, por exemplo, identifica uma tabela chamada `contratos` dentro do schema `bronze`; é um exemplo de nome, ainda não uma tabela criada.
+
+No banco `financeiro`, os schemas separam responsabilidades:
+
+| Schema | Finalidade prevista |
+| --- | --- |
+| `bronze` | Dados brutos e metadados de ingestão |
+| `silver` | Dados limpos, tipados e validados |
+| `gold` | Bases de consumo analítico e ABT |
+| `ml_outputs` | Resultados do aprendizado de máquina, como scores e saídas para consumo |
+
+Separar schemas organiza o pipeline, mas não cria isolamento de acesso automaticamente. Permissões específicas exigem configuração de usuários e concessões no PostgreSQL. `ml_outputs` é dedicado às saídas do modelo; o nome e o contrato das tabelas serão definidos na etapa de modelagem.
 
 ### ABT — Analytical Base Table (Tabela de Base Analítica)
 
