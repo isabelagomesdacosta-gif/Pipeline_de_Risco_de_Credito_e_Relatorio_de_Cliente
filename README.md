@@ -1,2 +1,233 @@
 # Pipeline_de_Risco_de_Credito_e_Relatorio_de_Cliente
 Construção de um fluxo de Analytics Engineering, desde a ingestão de dados brutos até a geração de um score de inadimplência e um relatório individual por cliente.
+
+## Escopo e arquitetura
+
+Projeto prático de nível intermediário, com carga horária máxima de 30 horas. O objetivo é apoiar a análise da carteira e a avaliação individual de risco por meio de uma base confiável, documentada e testada, um modelo simples e interpretável de inadimplência e um relatório de cliente.
+
+Fluxo previsto: CSV de risco de crédito do Kaggle e indicadores oficiais do Banco Central do Brasil (BCB), Selic e IPCA → Bronze (dados brutos e metadados) → Silver (limpeza, tipagem, testes e integração temporal) → Gold (base de consumo e ABT) → modelo preditivo → `gold_score_clientes` → relatório individual.
+
+## Decisão sobre as fontes de dados — opção 4.1
+
+**Decisão registrada em 28/11/2026:** adotar a combinação principal de crédito pessoal (pessoa física), conforme a opção 4.1 do enunciado.
+
+- **Base principal:** [Credit Risk Dataset, de laotse, no Kaggle](https://www.kaggle.com/datasets/laotse/credit-risk-dataset), com ingestão em lote (batch). A coluna `loan_status` é o alvo indicado pelo enunciado; sua codificação e significado serão conferidos na documentação e nos dados.
+- **Fonte complementar:** API pública do Sistema Gerenciador de Séries Temporais (SGS) do Banco Central do Brasil (BCB). Séries propostas no enunciado: `4390` (Selic), `433` (IPCA) e `21082` (indicador de inadimplência). Antes da ingestão, validar no catálogo oficial a descrição, a população de referência, a unidade, a periodicidade e a disponibilidade de cada série.
+- **Justificativa:** a combinação atende ao limite de 30 horas e ao objetivo de gerar uma previsão individual de risco, com menor esforço de entendimento de negócio. A alternativa 4.2 exige conhecimentos contábeis de fundos que não fazem parte da bagagem de domínio informada pela autora.
+- **Limite de escopo:** a alternativa 4.2 (CVM/FIDCs e BCB SCR.data) e a base alternativa Home Credit ficam fora da implementação atual.
+
+### Condições para o enriquecimento macroeconômico
+
+Na exploração inicial, verificar se a base contém datas reais de referência dos registros. A integração na Silver depende de compatibilidade temporal e de informações disponíveis na data da previsão. Se essas datas não existirem, não atribuir safras fictícias como se fossem observadas: documentar a limitação e definir o uso dos indicadores como contexto do relatório, ou explicitar uma simulação didática antes de implementá-la.
+
+A comparação com indicadores nacionais também exige verificar se conceitos de inadimplência, períodos, população e unidades são compatíveis. Uma taxa agregada de mercado não equivale à probabilidade individual prevista pelo modelo. A escolha das fontes não confirma, por si só, que o dataset represente uma carteira brasileira.
+
+## Stack tecnológica escolhida
+
+Escolhas registradas a partir das marcações em verde fornecidas por Isabela em 28/11/2026.
+
+| Camada | Escolha | Uso no projeto |
+| --- | --- | --- |
+| Ingestão e análise exploratória de dados (EDA) | Python com pandas, requests, seaborn e Matplotlib | Leitura dos dados, consulta às APIs e exploração da qualidade e dos padrões da carteira |
+| Banco de dados | PostgreSQL via Docker | Armazenamento das camadas Bronze, Silver e Gold |
+| Transformação e testes | dbt Core com o adaptador `dbt-postgres` | Transformações em SQL, testes de dados e documentação dos modelos |
+| Modelagem preditiva | scikit-learn | Regressão logística e/ou árvore de decisão; a escolha final será fundamentada na avaliação e na interpretabilidade |
+| Relatório de cliente | HTML/PDF | Relatório individual com dados e resultados do modelo |
+| Versionamento | Git e GitHub com Conventional Commits | Histórico de alterações com mensagens padronizadas, como `docs: explica a ABT` |
+
+Docker executa o banco em um contêiner. O dbt organiza e executa as transformações dentro do PostgreSQL; o adaptador `dbt-postgres` conecta as duas ferramentas. Conventional Commits é uma convenção para escrever mensagens de commit indicando o tipo e o propósito da alteração.
+
+## Download da base de crédito
+
+Na branch `feat/01-ingestao-dados`, o script `src/ingestion/download_kaggle.py` baixa `laotse/credit-risk-dataset` com KaggleHub e copia os arquivos originais para `data/raw/`. A pasta de destino é calculada a partir do script, independentemente da pasta de execução. Arquivos locais com conteúdo diferente são preservados e interrompem a cópia para evitar sobrescrita silenciosa.
+
+No PowerShell, a partir da raiz do projeto:
+
+```powershell
+py -3.11 -m venv .venv311
+.\.venv311\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv311\Scripts\python.exe src/ingestion/download_kaggle.py
+```
+
+Crie o ambiente virtual apenas se ainda não existir. O script consulta a versão mais recente disponível no Kaggle e imprime o tamanho e o checksum SHA-256 de cada arquivo, que identifica seu conteúdo para conferência. O download original também pode permanecer no cache do KaggleHub. Os arquivos brutos e o ambiente virtual estão no `.gitignore`; não devem ser incluídos nos commits.
+
+Download conferido em 28/11/2026: versão 1 do dataset, arquivo `credit_risk_dataset.csv`, 32.581 registros, 12 colunas e 1.804.682 bytes. A cópia local foi comparada com o original no cache e é idêntica. SHA-256: `ce3c6d2167717bf1627d1c0c81cbccd28323cd4aa7b96d542599366d5ff6aac8`. Nenhuma limpeza ou transformação foi aplicada. Uma execução futura pode obter uma versão mais recente; estes números identificam somente o download conferido nesta data.
+
+## Coleta das séries do BCB/SGS
+
+O script `src/ingestion/fetch_bcb_api.py` consulta as séries `4390` (Selic acumulada no mês), `433` (variação mensal do IPCA) e `21082` (inadimplência da carteira total). O intervalo deve ser informado explicitamente; ele não representa uma safra de contratos do Kaggle.
+
+**Correção do enunciado:** conforme o [catálogo oficial do BCB](https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total), a série `21082` inclui crédito livre e direcionado. Mantivemos o código solicitado, com o nome correto; ele não deve ser apresentado como indicador exclusivo de recursos livres.
+
+```powershell
+.\.venv311\Scripts\python.exe src/ingestion/fetch_bcb_api.py --data-inicial 2020-01-01 --data-final 2025-12-31
+```
+
+Cada execução salva uma pasta própria em `data/raw/bcb/<instante-da-coleta-UTC>/`, contendo `sgs_4390.json`, `sgs_433.json`, `sgs_21082.json` e `manifesto.json`. Os JSONs preservam o conteúdo retornado pela API, sem converter valores ou datas. O manifesto registra códigos, descrições, intervalo, URLs consultadas, quantidades e checksums SHA-256. A data da observação é a competência do indicador; o instante da coleta não informa quando ele foi originalmente publicado.
+
+A coleta usa timeout, até três novas tentativas para falhas transitórias e validação de resposta, datas, valores e duplicatas. As três séries são consultadas e validadas antes de iniciar a gravação; falhas são informadas com código de saída diferente de zero. Não há limpeza de dados, carga no banco ou cruzamento com contratos nesta etapa. Os resultados ficam fora do Git pela regra de `data/raw/` no `.gitignore`.
+
+## Inicialização local do PostgreSQL
+
+Os scripts em `src/database/` seguem o estilo dos exemplos de [teste de conexão](https://github.com/clebsonsouza-ctrl/analise_dados_python_t7/blob/main/conexao_postgresql/01_teste_conexao.py) e [criação de banco](https://github.com/clebsonsouza-ctrl/analise_dados_python_t7/blob/main/conexao_postgresql/02_criar_banco.py) do repositório do Clebson: configuração separada, conexão com `psycopg2`, cursor e comandos SQL. A senha fica no `.env` local, fora do versionamento.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/database/config.py` | Ler a configuração compartilhada do `.env` ou das variáveis de ambiente |
+| `src/database/testar_conexao.py` | Conferir conexão, usuário e versão no banco administrativo |
+| `src/database/inicializar_banco.py` | Criar o banco `financeiro`, remover `public` somente se vazio e criar e verificar os quatro schemas |
+| `.env.example` | Documentar os parâmetros de conexão sem uma senha real |
+
+O ambiente local utiliza o PostgreSQL 18 nativo do Windows em `127.0.0.1:5432`, já instalado. O Docker não estava disponível nesta execução; a opção arquitetural de PostgreSQL via Docker permanece prevista. A conexão é configurável, permitindo reutilizar os scripts no contêiner futuramente. Não foi criado arquivo DuckDB.
+
+Para reproduzir, instale as dependências de `requirements.txt`. Se ainda não existir `.env`, copie `.env.example` para `.env` e preencha a senha local. A conta precisa de permissão para criar o banco; se ele já existir, precisa de permissão para criar schemas nele. A configuração de desenvolvimento usa a conta local informada, não uma conta de produção.
+
+Execute a partir da raiz:
+
+```powershell
+.\.venv311\Scripts\python.exe -m src.database.testar_conexao
+.\.venv311\Scripts\python.exe -m src.database.inicializar_banco
+```
+
+O script consulta `pg_database` antes de criar o banco, executa `DROP SCHEMA IF EXISTS public RESTRICT` e usa `CREATE SCHEMA IF NOT EXISTS` para os quatro schemas do projeto. `RESTRICT` impede a remoção de `public` quando houver objetos ou dependências; nesse caso, o script interrompe a inicialização com uma mensagem explicativa, sem usar `CASCADE`. A remoção do schema vazio e a criação dos quatro schemas ocorrem na mesma transação, desfeita em caso de falha. Reexecutar preserva os dados existentes nas camadas e aceita que `public` já esteja ausente.
+
+A criação do banco ocorre separadamente, com `autocommit`, pois PostgreSQL não permite `CREATE DATABASE` em uma transação. Se a etapa dos schemas falhar, o banco pode permanecer criado; a reexecução retoma a inicialização sem recriá-lo. Os bancos administrativos e templates não podem ser usados como destino da inicialização.
+
+Inicialização local conferida em 28/11/2026: banco `financeiro` e schemas `bronze`, `silver`, `gold` e `ml_outputs`. Esta tarefa não cria tabelas nem carrega os arquivos de `data/raw/`.
+
+**Atualização manual de Isabela em 28/11/2026:** o schema `public` foi removido do banco `financeiro`. A ausência de `public` e a presença dos quatro schemas do projeto foram confirmadas por consulta ao catálogo do PostgreSQL. As tabelas do pipeline deverão usar nomes qualificados, como `bronze.contratos`, em vez de depender do schema padrão.
+
+A remoção manual acima registra o histórico do ambiente. A inicialização agora reproduz automaticamente a ausência de `public` em bancos novos quando ele estiver vazio, inclusive quando for herdado do template padrão do PostgreSQL. Não é necessário removê-lo manualmente nesse caso. As tabelas e demais objetos das camadas existentes são preservados.
+
+Os testes de integração em `tests/test_inicializar_banco.py` verificam esse comportamento em bancos temporários próprios, incluindo preservação de uma tabela em `public` e reexecução sem perda de dados. Para executá-los localmente com a conta configurada no `.env`:
+
+```powershell
+$env:RUN_POSTGRES_TESTS = '1'
+.\.venv311\Scripts\python.exe -m unittest discover -s tests -p test_inicializar_banco.py -v
+Remove-Item Env:RUN_POSTGRES_TESTS
+```
+
+Esses testes criam e removem apenas bancos temporários com o prefixo `test_risco_public_`; não usam `financeiro` como banco de teste.
+
+## Continuidade no VS Code
+
+- A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
+- As extensões Codex, GitHub Pull Requests e GitHub Actions foram verificadas na preparação do ambiente.
+- O PostgreSQL 18 nativo do Windows foi instalado e respondeu na porta `5432` durante a preparação. A opção da stack acima é PostgreSQL via Docker; o contêiner ainda precisa ser preparado. Verificar o uso da porta antes de iniciá-lo.
+- O ambiente Python 3.11, o download Kaggle, a coleta BCB e a inicialização do PostgreSQL local com os quatro schemas foram conferidos. Próxima tarefa: preparar a carga Bronze conforme o cronograma. Docker e conexão do dbt ainda precisam ser preparados; a unidade de análise e a definição operacional de inadimplência ainda precisam ser validadas.
+- Manter no desenvolvimento e na documentação as regras de prevenção de vazamento de dados descritas abaixo.
+
+## Glossário e conceitos do projeto
+
+A documentação explica as siglas na primeira ocorrência e relaciona os termos técnicos ao negócio, para que pessoas sem experiência prévia em crédito ou aprendizado de máquina também possam acompanhar a análise.
+
+### Banco de dados e schema
+
+Um **banco de dados** reúne os objetos e dados de uma aplicação no servidor PostgreSQL. Um **schema** é um espaço de organização dentro desse banco, que agrupa objetos como tabelas e views. A forma `bronze.contratos`, por exemplo, identifica uma tabela chamada `contratos` dentro do schema `bronze`; é um exemplo de nome, ainda não uma tabela criada.
+
+No banco `financeiro`, os schemas separam responsabilidades:
+
+| Schema | Finalidade prevista |
+| --- | --- |
+| `bronze` | Dados brutos e metadados de ingestão |
+| `silver` | Dados limpos, tipados e validados |
+| `gold` | Bases de consumo analítico e ABT |
+| `ml_outputs` | Resultados do aprendizado de máquina, como scores e saídas para consumo |
+
+Separar schemas organiza o pipeline, mas não cria isolamento de acesso automaticamente. Permissões específicas exigem configuração de usuários e concessões no PostgreSQL. `ml_outputs` é dedicado às saídas do modelo; o nome e o contrato das tabelas serão definidos na etapa de modelagem.
+
+### ABT — Analytical Base Table (Tabela de Base Analítica)
+
+É a tabela que reúne os dados preparados para treinar ou aplicar o modelo de risco de crédito. Ela organiza as informações usadas para estimar a probabilidade de inadimplência.
+
+Por exemplo, cada linha pode representar um contrato de crédito, com colunas como renda do cliente, valor do empréstimo, taxa de juros e indicadores econômicos. A unidade de análise definitiva — cliente, contrato ou outra — será definida após a avaliação da fonte de dados e documentada para evitar interpretações ou contagens incorretas.
+
+- **Variáveis de entrada (features):** informações que o modelo usa para fazer a previsão, disponíveis no momento da avaliação de risco.
+- **Variável alvo (target):** resultado que o modelo aprende a prever. No treinamento, indica se houve inadimplência dentro de um período de acompanhamento a ser definido. O alvo não pode ser usado como variável de entrada; na aplicação a novos casos, o resultado futuro ainda é desconhecido.
+
+### BCB, SGS e séries temporais
+
+**BCB** significa Banco Central do Brasil. **SGS** é seu Sistema Gerenciador de Séries Temporais, que disponibiliza indicadores identificados por códigos numéricos, como `4390`, `433` e `21082`. O código identifica a série, não seu valor.
+
+Uma **série temporal** é uma sequência de observações associadas a datas ou períodos. As três séries coletadas no projeto são mensais: cada observação corresponde a uma competência, isto é, ao mês de referência do indicador. A data de publicação pode ser posterior à competência; a data em que nosso script consulta a API é uma terceira informação, a data de coleta.
+
+| Código SGS | Indicador | O que o valor mensal representa | Papel no projeto |
+| --- | --- | --- | --- |
+| `4390` | Selic acumulada no mês | Taxa efetiva acumulada no mês, em % a.m. | Contexto do ambiente de juros |
+| `433` | IPCA — variação mensal | Variação média dos preços entre um mês e o anterior, em % | Contexto da inflação e do poder de compra |
+| `21082` | Inadimplência da carteira de crédito — Total | Percentual do saldo da carteira enquadrado no critério de atraso superior a 90 dias | Contexto da inadimplência observada do mercado |
+
+#### Série 4390 — Selic acumulada no mês
+
+- **Conceito:** Selic é a taxa básica de juros da economia brasileira; a sigla se refere ao Sistema Especial de Liquidação e de Custódia. A série `4390` apresenta a taxa Selic efetiva acumulada no mês.
+- **Unidade e periodicidade:** percentual ao mês (% a.m.), com observações mensais.
+- **Como interpretar:** um valor hipotético de `1,00` representa uma taxa acumulada de 1% naquele mês. Não representa a meta anual da Selic anunciada nas decisões de política monetária nem a taxa cobrada diretamente em um contrato de crédito pessoal.
+- **Uso no projeto:** contextualizar o patamar de juros no período. Seu efeito sobre o risco de inadimplência deve ser investigado, sem presumir uma relação causal automática.
+
+Fonte: [BCB — SGS 4390, Selic acumulada no mês](https://dadosabertos.bcb.gov.br/dataset/4390-taxa-de-juros---selic-acumulada-no-mes).
+
+#### Série 433 — IPCA mensal
+
+- **Conceito:** IPCA significa Índice Nacional de Preços ao Consumidor Amplo. É calculado pelo Instituto Brasileiro de Geografia e Estatística (IBGE) e mede a variação média dos preços de bens e serviços consumidos pelas famílias da população abrangida. O SGS disponibiliza sua variação mensal na série `433`.
+- **Unidade e periodicidade:** variação percentual mensal (%), com observações mensais. Não é o número-índice nem a inflação acumulada em 12 meses.
+- **Como interpretar:** um valor hipotético de `0,50` indica aumento médio de preços de 0,5% em relação ao mês anterior. A variação é uma média: os preços não sobem todos na mesma proporção e a inflação vivenciada por cada família pode ser diferente.
+- **Uso no projeto:** contextualizar a pressão dos preços sobre o orçamento e o poder de compra. A inflação não determina, isoladamente, se uma pessoa ficará inadimplente.
+
+Fontes: [BCB — identificação da série SGS 433](https://www3.bcb.gov.br/sgspub/consultarvalores/consultarValoresSeries.do?method=consultarSeries&series=433) e [IBGE — IPCA](https://www.ibge.gov.br/indicadores/ipca.html).
+
+#### Série 21082 — Inadimplência da carteira total
+
+- **Conceito:** percentual da carteira de crédito do Sistema Financeiro Nacional (SFN) com pelo menos uma parcela atrasada por mais de 90 dias. Inclui os segmentos de crédito livre e direcionado, definidos a seguir.
+- **Unidade e periodicidade:** percentual do saldo da carteira (%), com observações mensais. Não é a contagem percentual de clientes ou uma probabilidade futura individual.
+- **Como interpretar:** um valor hipotético de `5,00` indica que 5% do saldo da carteira está enquadrado no critério da série. Não significa necessariamente que 5% das pessoas estejam inadimplentes.
+- **Uso no projeto:** fornecer contexto agregado de mercado. O rótulo correto é “carteira total”; “inadimplência de recursos livres” não corresponde ao código `21082`. A comparação com o dataset Kaggle exige conferir população, definição do alvo e período.
+
+Fonte: [BCB — SGS 21082, inadimplência da carteira de crédito total](https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total).
+
+As três séries são variáveis de contexto econômico, não características individuais dos clientes. Seu uso como entrada do modelo depende da existência de datas reais compatíveis e de informações já publicadas no momento da avaliação. Sem essa correspondência, seu uso será limitado ao contexto do relatório, conforme as condições de enriquecimento macroeconômico do projeto.
+
+### Carteira de crédito e saldo
+
+**Carteira de crédito** é o conjunto de operações de empréstimo e financiamento de uma instituição ou do segmento analisado. **Saldo da carteira** é o valor dessas operações ainda em aberto na data de referência; ele não equivale ao valor de novos empréstimos concedidos naquele mês.
+
+### Crédito com recursos livres e crédito direcionado
+
+| Termo | Significado | Exemplos para contextualização |
+| --- | --- | --- |
+| Recursos livres | Operações cujas taxas são negociadas entre a instituição e o tomador em condições de mercado, sem o enquadramento específico dos recursos direcionados | Crédito pessoal e cheque especial são exemplos usuais |
+| Recursos direcionados | Operações sujeitas a regras específicas de destinação ou vinculadas a recursos orçamentários, no contexto de políticas de financiamento | Linhas enquadradas de crédito rural, habitacional e de investimento |
+| Carteira total | Agregado que reúne os segmentos livre e direcionado no universo estatístico da série | A série SGS `21082` considera os dois segmentos |
+
+“Livre” não significa crédito sem regulação, gratuito ou sem análise de risco. “Direcionado” também não significa necessariamente empréstimo concedido por banco público: o enquadramento depende da operação e de suas regras, e não apenas da natureza da instituição. Os exemplos acima ajudam a entender os segmentos; a classificação de uma operação específica exige verificar a modalidade e o enquadramento.
+
+Fonte conceitual: [BCB — Relatório de Economia Bancária 2023, glossário](https://bcb.gov.br/content/publicacoes/relatorioeconomiabancaria/reb2023p.pdf).
+
+### Inadimplência e definição de default
+
+**Inadimplência** significa descumprimento das condições de pagamento. O critério usado para medi-la precisa ser explicitado. Na série `21082`, o BCB considera o percentual da carteira com pelo menos uma parcela atrasada por mais de 90 dias, incluindo crédito livre e direcionado. O conceito e a abrangência estão no [catálogo oficial da série](https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total).
+
+Essa taxa se refere ao saldo da carteira, não à simples contagem de clientes. Um valor hipotético de 5% não significa automaticamente que 5 em cada 100 pessoas estejam inadimplentes. A taxa total também não é a média aritmética simples das taxas dos segmentos: seus diferentes saldos influenciam o agregado.
+
+**Default** é o evento de inadimplência definido para uma análise ou modelo. No dataset Kaggle, a coluna `loan_status` é o alvo indicado, mas não devemos presumir que tenha o mesmo critério de atraso superior a 90 dias adotado pelo BCB. Essa equivalência depende de documentação da fonte e, se não puder ser verificada, será registrada como limitação.
+
+### Indicador agregado, risco individual e referência de comparação
+
+Um **indicador agregado** resume um conjunto de operações. A série `21082` descreve a inadimplência observada da carteira total no universo do BCB. O **risco individual previsto** é uma estimativa do modelo para um registro, condicionada às suas informações e à definição de alvo e horizonte de previsão.
+
+Uma **referência de comparação (benchmark)** serve para contextualizar resultados, mas exige verificar população, modalidade, período, definição de inadimplência e forma de cálculo. Por exemplo, não é válido concluir que um cliente com probabilidade prevista de 20% tem “quatro vezes o risco do mercado” apenas porque o indicador agregado é 5%: uma probabilidade futura individual e uma proporção observada de saldos não são diretamente equivalentes.
+
+**Aplicação no projeto:** manter `21082` como contexto da carteira total, com o rótulo correto. Comparações específicas com crédito pessoal ou somente recursos livres exigem selecionar e validar outra série adequada. Nenhum código de série será substituído automaticamente por essa explicação.
+
+## Prevenção de vazamento de dados
+
+Vazamento de dados ocorre quando informações indisponíveis no momento da previsão são usadas na construção ou avaliação do modelo, produzindo resultados artificialmente bons.
+
+Na estruturação do projeto, deverão ser definidas e documentadas as seguintes regras:
+
+- Estabelecer a data de referência da avaliação e o período futuro em que será observada a inadimplência.
+- Construir a ABT apenas com informações disponíveis até a data de referência, excluindo o alvo e dados que revelem seu resultado futuro.
+- Integrar Selic e IPCA considerando a data de publicação dos indicadores, além do período a que se referem.
+- Separar treino e avaliação antes de ajustar transformações aos dados. Imputação, normalização, codificação e seleção de variáveis devem ser ajustadas somente no treino e depois aplicadas à avaliação.
+- Definir a divisão de treino e avaliação conforme a unidade de análise e o uso pretendido, verificando a ordem temporal e a presença de registros do mesmo cliente nos conjuntos.
+
+Prevenir vazamento torna a avaliação mais confiável, mas não elimina outros vieses. A representatividade dos dados e as diferenças de desempenho entre perfis de clientes também deverão ser avaliadas.

@@ -1,0 +1,16 @@
+# Dados brutos e cache de download
+data/raw/*
+!data/raw/.gitkeep
+.cache/
+
+# Ambiente Python e arquivos temporários
+.venv*/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Credenciais locais
+.env
+.env.*
+!.env.example
+kaggle.json
