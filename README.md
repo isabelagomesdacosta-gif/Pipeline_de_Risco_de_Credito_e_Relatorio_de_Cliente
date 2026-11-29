@@ -109,6 +109,32 @@ Remove-Item Env:RUN_POSTGRES_TESTS
 
 Esses testes criam e removem apenas bancos temporários com o prefixo `test_risco_public_`; não usam `financeiro` como banco de teste.
 
+## Etapa 2 — Carga da camada Bronze
+
+Na branch `feat/02-camada-bronze-eda`, o script `src/ingestion/load_bronze.py` carrega os arquivos locais em `bronze.raw_credito` e `bronze.raw_macro_bcb`, preservando os campos da fonte como texto. As duas tabelas recebem `_ingested_at`, `_source_file`, `_source_sha256` e `_source_row_number`. A tabela técnica `bronze.ingestion_files` registra as versões já carregadas para permitir reexecução sem duplicar a mesma carga.
+
+```powershell
+.\.venv311\Scripts\python.exe -m src.ingestion.load_bronze
+```
+
+Carga local conferida em 29/11/2026: **32.581 registros de crédito** e **216 observações macroeconômicas** (72 por série). A reexecução não inseriu novas linhas. Nenhuma limpeza, tipagem de negócio ou deduplicação foi aplicada; o notebook de qualidade e o Plano de Higienização ainda serão desenvolvidos.
+
+Consulte [docs/bronze.md](docs/bronze.md) para os tipos, as colunas de auditoria, a seleção de coletas, o controle de versões e as verificações realizadas.
+
+### Notebook EDA 1 — Qualidade
+
+O notebook [`notebooks/01_eda_bronze_qualidade.ipynb`](notebooks/01_eda_bronze_qualidade.ipynb) analisa a Bronze em uma transação PostgreSQL somente leitura. Segue fases de ambiente, volume/tipos, ausências, duplicatas/chaves, anomalias e síntese, com tabelas, gráficos e interpretações. Seleciona uma única versão de crédito e uma única coleta BCB para não misturar snapshots. Nenhuma limpeza é aplicada às tabelas.
+
+Instale as dependências de `requirements.txt` e selecione o ambiente `.venv311` no VS Code. Para registrar o kernel local nomeado utilizado pelo notebook:
+
+```powershell
+.\.venv311\Scripts\python.exe -m ipykernel install --prefix .venv311 --name risco-credito --display-name "Python 3.11 (.venv311 - Risco de Crédito)"
+```
+
+Na execução local de 29/11/2026, o diagnóstico identificou **895 campos vazios em `person_emp_length` (2,75%)**, **3.116 em `loan_int_rate` (9,56%)**, **165 linhas excedentes idênticas no crédito**, **5 idades acima de 100 anos** e **2 tempos de emprego maiores que a idade**. Os campos vazios são distinguíveis de nulos SQL; as duplicatas não foram excluídas. Não foram encontradas colisões nas chaves técnicas avaliadas, mas a ausência de identificador de cliente/contrato limita a validação de unicidade de negócio.
+
+Esses resultados pertencem ao recorte documentado no notebook. Os encaminhamentos para a Silver são propostas de revisão: não há imputação, deduplicação nem alteração dos dados nesta entrega.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
