@@ -109,6 +109,18 @@ Remove-Item Env:RUN_POSTGRES_TESTS
 
 Esses testes criam e removem apenas bancos temporários com o prefixo `test_risco_public_`; não usam `financeiro` como banco de teste.
 
+## Etapa 2 — Carga da camada Bronze
+
+Na branch `feat/02-camada-bronze-eda`, o script `src/ingestion/load_bronze.py` carrega os arquivos locais em `bronze.raw_credito` e `bronze.raw_macro_bcb`, preservando os campos da fonte como texto. As duas tabelas recebem `_ingested_at`, `_source_file`, `_source_sha256` e `_source_row_number`. A tabela técnica `bronze.ingestion_files` registra as versões já carregadas para permitir reexecução sem duplicar a mesma carga.
+
+```powershell
+.\.venv311\Scripts\python.exe -m src.ingestion.load_bronze
+```
+
+Carga local conferida em 29/11/2026: **32.581 registros de crédito** e **216 observações macroeconômicas** (72 por série). A reexecução não inseriu novas linhas. Nenhuma limpeza, tipagem de negócio ou deduplicação foi aplicada; o notebook de qualidade e o Plano de Higienização ainda serão desenvolvidos.
+
+Consulte [docs/bronze.md](docs/bronze.md) para os tipos, as colunas de auditoria, a seleção de coletas, o controle de versões e as verificações realizadas.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
