@@ -4,3 +4,13 @@ requests==2.34.2
 urllib3==2.8.0
 psycopg2-binary==2.9.13
 python-dotenv==1.2.4
+
+# EDA e execução reproduzível dos notebooks
+pandas==3.1.1
+numpy==2.4.6
+matplotlib==3.11.2
+seaborn==0.13.2
+SQLAlchemy==2.1.9
+nbformat==5.11.1
+nbclient==0.11.0
+ipykernel==7.4.0
