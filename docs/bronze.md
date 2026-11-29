@@ -2,7 +2,7 @@
 
 ## Escopo desta entrega
 
-Persistir no banco PostgreSQL `financeiro` o CSV de crédito e uma coleta do BCB já salva em disco. O carregador é `src/ingestion/load_bronze.py`; não baixa fontes, não limpa dados e não produz o diagnóstico de qualidade ou o Plano de Higienização, que serão elaborados no notebook da etapa 2.
+Persistir no banco PostgreSQL `financeiro` o CSV de crédito e uma coleta do BCB já salva em disco. O carregador é `src/ingestion/load_bronze.py`; não baixa fontes nem limpa dados. O diagnóstico de qualidade está no notebook [`01_eda_bronze_qualidade.ipynb`](../notebooks/01_eda_bronze_qualidade.ipynb), que consulta a Bronze somente para leitura e apresenta encaminhamentos para revisão dos tratamentos da Silver.
 
 ## Execução local
 

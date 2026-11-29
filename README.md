@@ -121,6 +121,20 @@ Carga local conferida em 29/11/2026: **32.581 registros de crédito** e **216 ob
 
 Consulte [docs/bronze.md](docs/bronze.md) para os tipos, as colunas de auditoria, a seleção de coletas, o controle de versões e as verificações realizadas.
 
+### Notebook EDA 1 — Qualidade
+
+O notebook [`notebooks/01_eda_bronze_qualidade.ipynb`](notebooks/01_eda_bronze_qualidade.ipynb) analisa a Bronze em uma transação PostgreSQL somente leitura. Segue fases de ambiente, volume/tipos, ausências, duplicatas/chaves, anomalias e síntese, com tabelas, gráficos e interpretações. Seleciona uma única versão de crédito e uma única coleta BCB para não misturar snapshots. Nenhuma limpeza é aplicada às tabelas.
+
+Instale as dependências de `requirements.txt` e selecione o ambiente `.venv311` no VS Code. Para registrar o kernel local nomeado utilizado pelo notebook:
+
+```powershell
+.\.venv311\Scripts\python.exe -m ipykernel install --prefix .venv311 --name risco-credito --display-name "Python 3.11 (.venv311 - Risco de Crédito)"
+```
+
+Na execução local de 29/11/2026, o diagnóstico identificou **895 campos vazios em `person_emp_length` (2,75%)**, **3.116 em `loan_int_rate` (9,56%)**, **165 linhas excedentes idênticas no crédito**, **5 idades acima de 100 anos** e **2 tempos de emprego maiores que a idade**. Os campos vazios são distinguíveis de nulos SQL; as duplicatas não foram excluídas. Não foram encontradas colisões nas chaves técnicas avaliadas, mas a ausência de identificador de cliente/contrato limita a validação de unicidade de negócio.
+
+Esses resultados pertencem ao recorte documentado no notebook. Os encaminhamentos para a Silver são propostas de revisão: não há imputação, deduplicação nem alteração dos dados nesta entrega.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
