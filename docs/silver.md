@@ -437,3 +437,12 @@ A seção 11 do diagnóstico de domínios detalha os resultados e seus limites.
 A revisão dos campos não conclui a etapa 3: continuam pendentes a padronização
 dos valores categóricos, os testes automatizados, o EDA 2 e a definição do
 enriquecimento macroeconômico sem datas contratuais na base de crédito.
+
+## Decisão sobre o enriquecimento macroeconômico
+
+O `LEFT JOIN` histórico entre contratos e indicadores BCB não será realizado na implementação atual. Escolhemos o **Credit Risk Dataset**, cujo CSV contém 12 campos de negócio, sem data de contratação ou competência. Não existe uma chave temporal verificável para associar cada registro à Selic, ao IPCA e à inadimplência do mês correspondente.
+
+Essa é uma adaptação documentada do escopo, e não uma junção concluída nem um impedimento geral para usar `JOIN` com essa base. As tabelas de crédito e os indicadores BCB permanecem separados; os indicadores serão usados como contexto do relatório, com período explicitado.
+
+
+O contexto da alternativa Home Credit e os limites temporais estão documentados em [enriquecimento_macro_silver.md](enriquecimento_macro_silver.md).

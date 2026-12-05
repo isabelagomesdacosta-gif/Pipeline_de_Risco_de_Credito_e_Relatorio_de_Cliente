@@ -18,6 +18,15 @@ Fluxo previsto: CSV de risco de crédito do Kaggle e indicadores oficiais do Ban
 
 ### Condições para o enriquecimento macroeconômico
 
+**Decisão de escopo:** o `LEFT JOIN` histórico entre contratos e indicadores BCB
+não será realizado na implementação atual. A base escolhida, **Credit Risk
+Dataset**, não contém datas contratuais para determinar a competência de cada
+registro. Os indicadores BCB serão mantidos separados para contexto do relatório.
+A alternativa **Home Credit Default Risk** (`application_train.csv` + `bureau.csv`)
+foi sugerida para praticar `JOIN` com histórico de crédito externo, mas não foi
+adotada. Esse vínculo entre arquivos é distinto do enriquecimento temporal com
+o BCB. Veja a [decisão detalhada](docs/enriquecimento_macro_silver.md).
+
 Na exploração inicial, verificar se a base contém datas reais de referência dos registros. A integração na Silver depende de compatibilidade temporal e de informações disponíveis na data da previsão. Se essas datas não existirem, não atribuir safras fictícias como se fossem observadas: documentar a limitação e definir o uso dos indicadores como contexto do relatório, ou explicitar uma simulação didática antes de implementá-la.
 
 A comparação com indicadores nacionais também exige verificar se conceitos de inadimplência, períodos, população e unidades são compatíveis. Uma taxa agregada de mercado não equivale à probabilidade individual prevista pelo modelo. A escolha das fontes não confirma, por si só, que o dataset represente uma carteira brasileira.
