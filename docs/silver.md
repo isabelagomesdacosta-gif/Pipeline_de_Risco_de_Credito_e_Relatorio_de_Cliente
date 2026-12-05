@@ -125,8 +125,9 @@ Arquivos principais:
 - `dbt_project/dbt_project.yml` e `dbt_project/profiles.yml`: configuração mínima do dbt.
 - `src/transformation/construir_silver.py`: execução dos modelos Silver.
 
-As próximas entregas implementarão o tratamento de ausências e anomalias,
-regras de duplicatas, categorias em português e testes de qualidade.
+As próximas entregas completarão as regras de anomalias de domínio,
+categorias em português e testes de qualidade. As regras de imputação
+descritiva e deduplicação adotadas estão documentadas nas seções seguintes.
 A configuração segue a [documentação de perfis do dbt](https://docs.getdbt.com/docs/local/profiles.yml).
 
 ## Verificação do primeiro incremento — 05/12/2026
@@ -193,3 +194,48 @@ A comparação de duplicatas nos 12 campos de negócio manteve 165 linhas excede
 330 registros envolvidos e 165 grupos. Nenhuma colisão nova foi criada e nenhuma
 linha foi excluída. O [registro da investigação](diagnostico_nulos_silver.md), seção 8,
 e a Fase 7 do notebook documentam implementação, verificações e limites de uso.
+
+## Investigação de duplicatas — 05/12/2026
+
+O [notebook de duplicatas](../notebooks/diagnostico_duplicatas_silver.ipynb)
+investiga origem, inventário e distribuição dos grupos, perfis, alvos divergentes,
+impactos de uma ocorrência por padrão, separação de treino/teste e chaves do BCB.
+O [registro da investigação](diagnostico_duplicatas_silver.md) documenta os resultados
+e as alternativas de tratamento.
+
+Foram confirmados 165 pares já presentes no CSV, sem colisão técnica ou novos
+grupos gerados pela tipagem/imputação. Não foram encontradas duplicatas de série
+e referência na coleta BCB selecionada. A exclusão de 165 linhas foi apenas
+simulada em memória; nenhuma regra de deduplicação foi aplicada às camadas.
+
+## Deduplicação exata por snapshot — 05/12/2026
+
+Foi adotada a hipótese de tratar repetições exatas como redundância na base
+analítica. O impacto é 165 linhas excedentes (0,5064%), mas o percentual pequeno
+não comprova identidade de contratos. Essa limitação permanece documentada.
+
+O modelo [`credito_deduplicado.sql`](../dbt_project/models/silver/credito_deduplicado.sql)
+mantém uma ocorrência por combinação dos 12 campos observados, incluindo o alvo,
+dentro de `_source_file` + `_source_sha256`. NULLs equivalentes fazem parte do
+padrão. Valores diferentes, inclusive NULL versus zero, não são agrupados.
+O desempate mantém o menor `_source_row_number`, sem favorecer o alvo.
+
+- `_quantidade_ocorrencias`: quantidade de registros representados no grupo.
+- `_posicoes_origem`: todas as posições originais, em ordem, dentro do arquivo.
+
+O fluxo de crédito passa a ser:
+
+`Bronze → credito_tratado (tipagem) → credito_deduplicado → credito_imputado_analise`.
+
+As views de origem permanecem com 32.581 registros. A base deduplicada e a
+imputação descritiva têm 32.416 registros, sem duplicatas exatas no snapshot.
+As medianas são recalculadas após a deduplicação: continuam 4 anos e 10,99%, agora
+com 887 preenchimentos de emprego e 3.095 de juros. O BCB não foi deduplicado,
+pois não apresentou repetição na coleta selecionada.
+
+O ML deverá consumir os observados de `credito_deduplicado`, ajustando imputação
+apenas no treino. A view imputada continua destinada ao consumo descritivo.
+O executor inclui os quatro modelos. A Fase 8 do notebook de duplicatas valida
+volume, representante determinístico, cobertura da linhagem e ausência de novas
+colisões; a Fase 7 do notebook de nulos consulta a base deduplicada para conferir
+a imputação. O diagnóstico inicial da fonte completa é preservado nas fases anteriores.

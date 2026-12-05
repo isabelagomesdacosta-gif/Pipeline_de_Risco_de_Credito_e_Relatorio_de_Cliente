@@ -3,6 +3,7 @@
 **Data de referência:** 05/12/2026. **Escopo:** investigação de ausências e imputação descritiva por mediana.
 As seções 1 a 7 registram o diagnóstico anterior; a seção 8 documenta a aplicação
 por mediana e a comparação de duplicatas. A fonte observada permanece preservada.
+A seção 9 registra o recálculo após a adoção da deduplicação.
 Branch: `feat/03-camada-silver-testes`.
 
 ## Objetivo e recorte
@@ -223,3 +224,25 @@ com conferência de todos os observados, auditoria, zeros e contagens; casos sin
 de mediana par/ímpar, precisão decimal exata, snapshots isolados e atributo totalmente
 ausente validados em consultas somente leitura. A Bronze e `credito_tratado` não
 receberam preenchimentos. Nenhuma linha foi excluída.
+
+## 9. Recálculo da imputação após deduplicação
+
+A regra de deduplicação passou a anteceder a imputação descritiva. Os números
+de 895 e 3.116 preenchimentos na seção 8 descrevem a aplicação anterior na fonte
+completa; o consumo atual usa `silver.credito_deduplicado`, com 32.416 registros.
+
+| Atributo | Ausências após deduplicação | Mediana recalculada | Nulos após imputação |
+| --- | ---: | ---: | ---: |
+| Tempo de emprego | 887 | 4 anos | 0 |
+| Juros | 3.095 | 10,99% | 0 |
+
+Os observados, as flags e as posições de origem continuam rastreáveis. Não foram
+criadas novas duplicatas pelo preenchimento. A Fase 7 do notebook foi atualizada
+para ler os observados deduplicados e a view imputada na mesma transação somente
+leitura. As fases anteriores preservam a investigação da fonte completa, com
+32.581 registros, para manter a evidência que fundamentou a decisão.
+
+A entrada futura do ML será `credito_deduplicado`, com NULLs observados, nunca
+a view preenchida por estatísticas globais. O ajuste da imputação continuará
+restrito ao treino. Ver o [diagnóstico de duplicatas](diagnostico_duplicatas_silver.md)
+para o critério de representação e as verificações da linhagem.

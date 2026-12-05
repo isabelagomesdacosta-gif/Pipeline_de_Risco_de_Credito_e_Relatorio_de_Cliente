@@ -24,7 +24,8 @@ def main() -> None:
         project_dir = str(PROJECT_ROOT / "dbt_project")
         result = dbtRunner().invoke([
             "run", "--project-dir", project_dir, "--profiles-dir", project_dir,
-            "--select", "credito_tratado", "macro_mensal", "credito_imputado_analise",
+            "--select", "credito_tratado", "macro_mensal",
+            "credito_deduplicado", "credito_imputado_analise",
         ])
         if not result.success:
             raise SystemExit("Falha na construção da Silver; consulte o resultado do dbt.")

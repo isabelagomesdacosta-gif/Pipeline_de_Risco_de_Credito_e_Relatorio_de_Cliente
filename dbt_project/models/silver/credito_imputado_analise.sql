@@ -1,7 +1,7 @@
 -- Imputação descritiva por snapshot, sem alterar os observados em credito_tratado.
 -- Não usar como entrada do ML: nesse caso, ajustar imputação somente no treino.
 with base as (
-    select * from {{ ref('credito_tratado') }}
+    select * from {{ ref('credito_deduplicado') }}
 ), valores_observados as (
     select _source_file, _source_sha256, 'emprego' as atributo,
            tempo_emprego_anos as valor
@@ -51,6 +51,8 @@ select
     (b.tempo_emprego_anos is null and m.mediana_emprego is not null) as tempo_emprego_imputado,
     (b.taxa_juros_percentual is null and m.mediana_juros is not null) as taxa_juros_imputada,
     m.mediana_emprego as mediana_emprego_referencia,
-    m.mediana_juros as mediana_juros_referencia
+    m.mediana_juros as mediana_juros_referencia,
+    b._quantidade_ocorrencias,
+    b._posicoes_origem
 from base b
 left join medianas m using (_source_file, _source_sha256)

@@ -142,7 +142,9 @@ nomes de colunas em português e `snake_case`, incluindo unidades ou escalas
 documentadas quando aplicável. As views convertem os campos para inteiros,
 decimais e datas, preservando a Bronze e as colunas técnicas de auditoria.
 Vazios nos campos convertidos viram `NULL`, sem imputação. Esta entrega ainda
-não corrige anomalias de domínio, traduz categorias, deduplica ou enriquece os contratos.
+não corrige anomalias de domínio, traduz categorias ou enriquece os contratos.
+A view `credito_deduplicado` mantém uma ocorrência por padrão exato dos 12 campos
+observados e por arquivo/checksum, com rastreabilidade de todas as posições originais.
 
 ```powershell
 .\.venv311\Scripts\python.exe -m pip install -r requirements.txt
@@ -153,8 +155,8 @@ Veja o [dicionário de colunas e unidades da Silver](docs/silver.md) para revisa
 as correspondências, as limitações dos metadados e a execução local.
 
 Para análise descritiva, a view complementar `silver.credito_imputado_analise`
-preenche emprego e juros pela mediana, com valores originais, flags e parâmetros
-visíveis. A origem `credito_tratado` continua sem imputação para permitir ajustar
+preenche emprego e juros pela mediana após a deduplicação, com valores originais,
+flags e parâmetros visíveis. A origem `credito_deduplicado` continua sem imputação para permitir ajustar
 o preenchimento apenas no treino do futuro modelo. A investigação e a comparação
 de duplicatas estão em [diagnostico_nulos_silver.md](docs/diagnostico_nulos_silver.md).
 
