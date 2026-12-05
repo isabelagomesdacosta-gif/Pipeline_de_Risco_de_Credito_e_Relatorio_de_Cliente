@@ -1,13 +1,15 @@
 # Etapa 3 — Camada Silver
 
-## Primeiro incremento: nomes em português e snake_case
+## Incrementos locais: nomes em português e tipos explícitos
 
 Os modelos dbt criam as views `silver.credito_tratado` e `silver.macro_mensal`
 no PostgreSQL local. 
 
-Este incremento atende somente à padronização dos nomes. Os campos de negócio
-continuam `TEXT`, inclusive códigos e datas. Valores em inglês, vazios,
-duplicatas e anomalias continuam presentes para tratamento nas próximas tarefas.
+O primeiro incremento padronizou os nomes; o segundo aplica casting explícito
+(conversão de tipos). Os campos numéricos e a data do BCB deixam de ser `TEXT`.
+Nos campos convertidos, strings vazias ou com espaços viram `NULL`, sem imputação.
+Valores categóricos em inglês, duplicatas e anomalias de domínio continuam
+presentes para tratamento nas próximas tarefas.
 O nome `credito_tratado` identifica o modelo final planejado, mas ainda não
 significa que os dados foram higienizados. As quatro colunas técnicas mantêm
 os nomes e tipos existentes.
@@ -33,7 +35,7 @@ O nome de uma coluna não completa metadados ausentes na fonte.
 | `loan_grade` | `classificacao_emprestimo` | Código da classificação do empréstimo; sem unidade. |
 | `loan_amnt` | `valor_emprestimo` | Montante do empréstimo; moeda não especificada. |
 | `loan_int_rate` | `taxa_juros_percentual` | Escala interpretada como percentual pelos valores observados, como 16.02 para 16,02%; a fonte descreve apenas taxa de juros, sem confirmar periodicidade. Não rotular a.a. ou a.m. |
-| `loan_status` | `status_inadimplencia` | Código: 0 = não inadimplente; 1 = inadimplente, conforme o Kaggle. Continua texto neste incremento. |
+| `loan_status` | `status_inadimplencia` | Código: 0 = não inadimplente; 1 = inadimplente, conforme o Kaggle. Convertido para `SMALLINT`, sem impor ainda os valores aceitos. |
 | `loan_percent_income` | `emprestimo_renda_proporcao` | A fonte descreve percentual da renda, mas armazena frações como 0.59. Adotada escala de proporção: 0,59 equivale a 59%, sem multiplicar por 100. É compatível com montante/renda anual arredondado; não representa parcela mensal/renda mensal. |
 | `cb_person_default_on_file` | `historico_inadimplencia` | Código de inadimplência histórica; valores originais preservados. Não assumir disponibilidade na aprovação sem checagem de vazamento. |
 | `cb_person_cred_hist_length` | `tempo_historico_credito_anos` | Duração do histórico de crédito; anos é a interpretação de domínio adotada no EDA 1. A descrição pública não explicita a unidade. |
@@ -47,7 +49,7 @@ Uma confirmação adicional do dicionário da fonte poderá revisar esses nomes.
 | Coluna na Bronze | Nome na Silver | Significado |
 | --- | --- | --- |
 | `codigo_serie` | `codigo_serie` | Identificador da série SGS; sem unidade. |
-| `data` | `data_referencia` | Referência original em texto DD/MM/AAAA, ainda sem casting nem criação de `ano_mes`. Não é data de publicação. |
+| `data` | `data_referencia` | Convertida de DD/MM/AAAA para `DATE`, com validação do formato e calendário. Não é data de publicação; `ano_mes` ainda não foi criado. |
 | `valor` | `valor_indicador_percentual` | Valor em escala percentual; a interpretação depende da série, conforme abaixo. |
 
 As séries já estão identificadas na documentação da ingestão e no glossário:
@@ -58,6 +60,47 @@ Em formato longo, o código mantém a distinção entre essas medidas.
 O modelo `macro_mensal` ainda não agrega, pivota ou garante unicidade por mês:
 apenas expõe as observações mensais existentes com nomes padronizados e origem.
 Não há JOIN com os contratos nem criação de datas contratuais.
+
+## Tipos definidos no segundo incremento
+
+| Modelo | Colunas | Tipo PostgreSQL |
+| --- | --- | --- |
+| `credito_tratado` | `idade_anos`, `tempo_historico_credito_anos` | `INTEGER` |
+| `credito_tratado` | `status_inadimplencia` | `SMALLINT` |
+| `credito_tratado` | `renda_anual`, `valor_emprestimo` | `NUMERIC` |
+| `credito_tratado` | `tempo_emprego_anos`, `taxa_juros_percentual`, `emprestimo_renda_proporcao` | `NUMERIC` |
+| `credito_tratado` | `situacao_moradia`, `finalidade_emprestimo`, `classificacao_emprestimo`, `historico_inadimplencia` | `TEXT` |
+| `macro_mensal` | `codigo_serie` | `INTEGER` |
+| `macro_mensal` | `data_referencia` | `DATE` |
+| `macro_mensal` | `valor_indicador_percentual` | `NUMERIC` |
+
+`NUMERIC` é decimal exato. Sem precisão/escala fixas, preserva as casas da fonte
+sem arredondamento imposto nesta etapa. O tempo de emprego aceita frações de ano;
+a renda e o montante não recebem uma moeda que a fonte não especifica.
+Ver [tipos numéricos do PostgreSQL](https://www.postgresql.org/docs/18/datatype-numeric.html).
+
+Nos números, `NULLIF(BTRIM(campo), '')` remove espaços nas extremidades e converte
+vazio em ausência antes do `CAST`. Códigos inteiros são convertidos diretamente
+do texto, sem passagem por decimal que pudesse arredondar uma fração.
+Os campos categóricos apenas recebem `CAST AS TEXT`: seus valores não são traduzidos
+ou normalizados aqui.
+
+A macro `converter_data_bcb` exige DD/MM/AAAA, reorganiza para AAAA-MM-DD e aplica
+`CAST AS DATE`. O PostgreSQL rejeita datas impossíveis, como 31/02/2025.
+Não usamos somente `to_date`, que pode aceitar entradas menos estritas;
+ver [funções de formatação do PostgreSQL](https://www.postgresql.org/docs/18/functions-formatting.html).
+Datas vazias ou nulas resultam em `NULL`.
+
+Conteúdo preenchido incompatível com o tipo gera erro na consulta, em vez de
+ser substituído por `NULL`. Como os modelos são views, o erro pode ocorrer ao
+consultar uma nova linha da Bronze; criar a view com sucesso não garante a
+convertibilidade dos dados. A conferência local lê todas as colunas e linhas.
+A segregação de entradas inválidas poderá ser definida nas regras de qualidade.
+Valores convertíveis mas anômalos, como idade 144 ou tempo de emprego 123,
+permanecem para a tarefa de tratamento de domínio. Não há imputação ou exclusão.
+
+As colunas técnicas permanecem `_ingested_at` (`TIMESTAMPTZ`), `_source_file`
+e `_source_sha256` (`TEXT`), `_source_row_number` (`BIGINT`). A Bronze é preservada.
 
 ## Execução local
 
@@ -78,14 +121,15 @@ Arquivos principais para revisão:
 - `dbt_project/models/silver/credito_tratado.sql`: aliases das 12 colunas de crédito.
 - `dbt_project/models/silver/macro_mensal.sql`: aliases dos campos macroeconômicos.
 - `dbt_project/models/sources.yml`: referências às duas tabelas Bronze.
+- `dbt_project/macros/converter_data_bcb.sql`: conversão estrita de datas do BCB.
 - `dbt_project/dbt_project.yml` e `dbt_project/profiles.yml`: configuração mínima do dbt.
 - `src/transformation/construir_silver.py`: execução local dos dois modelos.
 
-As próximas entregas implementarão casting, tratamento de ausências e anomalias,
+As próximas entregas implementarão o tratamento de ausências e anomalias,
 regras de duplicatas, categorias em português e testes de qualidade.
 A configuração segue a [documentação de perfis do dbt](https://docs.getdbt.com/docs/local/profiles.yml).
 
-## Verificação local — 05/12/2026
+## Verificação do primeiro incremento — 05/12/2026
 
 - dbt executado com sucesso: dois modelos, sem erros ou avisos.
 - `silver.credito_tratado`: 32.581 linhas, 12 campos de negócio e 4 técnicos.
@@ -98,3 +142,23 @@ A configuração segue a [documentação de perfis do dbt](https://docs.getdbt.c
 
 Esta conferência valida o incremento de nomenclatura. Os testes automatizados de
 qualidade de negócio da Etapa 3 ainda serão implementados.
+
+## Verificação do segundo incremento — casting — 05/12/2026
+
+- dbt executado com sucesso: as duas views atualizadas, sem erros ou avisos.
+- Todas as colunas e linhas foram lidas e comparadas com a conversão esperada
+  da Bronze: 32.581 registros de crédito e 216 observações do BCB.
+- Tipos no catálogo conferidos conforme a tabela deste documento.
+- `tempo_emprego_anos`: 895 ausências convertidas para `NULL`.
+- `taxa_juros_percentual`: 3.116 ausências convertidas para `NULL`.
+- Metadados de auditoria e valores categóricos preservados linha a linha.
+- Permanecem 5 idades acima de 100 e 2 tempos de emprego maiores que a idade;
+  este incremento não aplica regras de domínio.
+- Casos sintéticos executados sobre o SQL dos modelos, em consultas somente
+  leitura: frações de ano e decimais com mais casas preservados, vazios/nulos,
+  data ambígua interpretada como dia/mês, ano bissexto válido.
+- Oito entradas inválidas rejeitadas: idade/status fracionários, juros não
+  numéricos, duas datas impossíveis e três formatos de data incompatíveis.
+
+As verificações locais de conversão não substituem a próxima entrega de testes
+automatizados de qualidade de negócio. Nenhuma linha foi removida ou imputada.

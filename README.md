@@ -135,13 +135,14 @@ Na execução local de 29/11/2026, o diagnóstico identificou **895 campos vazio
 
 Esses resultados pertencem ao recorte documentado no notebook. Os encaminhamentos para a Silver são propostas de revisão: não há imputação, deduplicação nem alteração dos dados nesta entrega.
 
-## Etapa 3 — Silver: padronização inicial
+## Etapa 3 — Silver: padronização e tipagem
 
 Os modelos dbt `silver.credito_tratado` e `silver.macro_mensal` começam com
 nomes de colunas em português e `snake_case`, incluindo unidades ou escalas
-documentadas quando aplicável. São views que preservam os dados e as colunas
-técnicas da Bronze. Esta entrega ainda não aplica casting, limpeza, tradução
-dos valores categóricos, deduplicação ou enriquecimento dos contratos.
+documentadas quando aplicável. As views convertem os campos para inteiros,
+decimais e datas, preservando a Bronze e as colunas técnicas de auditoria.
+Vazios nos campos convertidos viram `NULL`, sem imputação. Esta entrega ainda
+não corrige anomalias de domínio, traduz categorias, deduplica ou enriquece os contratos.
 
 ```powershell
 .\.venv311\Scripts\python.exe -m pip install -r requirements.txt
