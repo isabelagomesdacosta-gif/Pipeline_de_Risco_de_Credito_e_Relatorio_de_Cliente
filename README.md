@@ -156,9 +156,18 @@ as correspondências, as limitações dos metadados e a execução local.
 
 Para análise descritiva, a view complementar `silver.credito_imputado_analise`
 preenche emprego e juros pela mediana após a deduplicação, com valores originais,
-flags e parâmetros visíveis. A origem `credito_deduplicado` continua sem imputação para permitir ajustar
+flags e parâmetros visíveis. A origem `credito_validado` continua sem imputação para permitir ajustar
 o preenchimento apenas no treino do futuro modelo. A investigação e a comparação
 de duplicatas estão em [diagnostico_nulos_silver.md](docs/diagnostico_nulos_silver.md).
+
+A validação retira do consumo idades acima de 122 anos e tempos de emprego
+maiores que a idade, preservando sete rejeitados em `credito_rejeitado_qualidade`,
+com motivo e linhagem. A base `credito_validado` tem 32.409 registros. As decisões estão no
+[diagnóstico de outliers](docs/diagnostico_outliers_silver.md).
+
+A proporção original é preservada. `credito_validado` acrescenta
+`emprestimo_renda_proporcao_calculada` (montante dividido pela renda anual positiva)
+e um indicador técnico de divergência com a fonte, também propagados à view imputada.
 
 ## Continuidade no VS Code
 

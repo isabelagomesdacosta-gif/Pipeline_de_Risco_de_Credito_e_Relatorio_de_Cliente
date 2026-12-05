@@ -246,3 +246,21 @@ A entrada futura do ML será `credito_deduplicado`, com NULLs observados, nunca
 a view preenchida por estatísticas globais. O ajuste da imputação continuará
 restrito ao treino. Ver o [diagnóstico de duplicatas](diagnostico_duplicatas_silver.md)
 para o critério de representação e as verificações da linhagem.
+
+## 10. Recálculo após a regra de idade
+
+Após retirar do consumo os cinco registros com idade acima de 122, os observados
+elegíveis passam a ser lidos de `silver.credito_validado`, com 32.411 linhas.
+As medianas continuam 4 anos e 10,99%. São 887 ausências de emprego e 3.094 de
+juros preenchidas; uma ausência de juros pertencia a um dos rejeitados por idade.
+A Fase 7 do notebook acompanha o consumo atual. Os diagnósticos anteriores
+permanecem identificados por etapa, sem substituir fatos históricos por novos volumes.
+O ML usará a base validada observada, com imputação aprendida somente no treino.
+
+## 11. Recálculo após a regra de tempo de emprego
+
+Dois registros com emprego maior que idade foram retirados do consumo, que passa
+a 32.409 linhas. Ambos tinham emprego e juros observados: as ausências elegíveis
+permanecem 887 e 3.094, com medianas 4 e 10,99. A Fase 7 do notebook foi conferida
+contra as views atuais. Os registros rejeitados permanecem auditáveis; nenhuma
+ausência original foi convertida em erro de domínio.

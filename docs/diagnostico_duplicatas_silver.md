@@ -192,3 +192,21 @@ Ordem implementada: tipagem → deduplicação nos observados → recálculo dos
 parâmetros → imputação descritiva. Tratamento de anomalias de domínio permanece
 uma entrega posterior. No ML, usar os observados deduplicados e ajustar imputação
 somente no treino, dentro dos folds. Nenhum dado bruto foi apagado.
+
+## 10. Regra de idade posterior à deduplicação
+
+A representação deduplicada continua com 32.416 linhas. A regra de domínio
+posterior retira cinco idades acima de 122 do consumo, gerando 32.411 elegíveis
+em `credito_validado`, sem modificar atributos ou criar novas igualdades.
+Os rejeitados permanecem auditáveis em `credito_rejeitado_qualidade`.
+A Fase 8 do notebook mantém a reconciliação da deduplicação na fonte completa
+e considera o filtro de idade ao comparar com a view imputada de consumo.
+A Fase 9 do notebook de outliers valida a separação elegíveis/rejeitados.
+
+## 11. Regra de emprego posterior à deduplicação
+
+O consumo validado passa a 32.409 linhas após rejeitar também dois registros com
+tempo de emprego maior que idade. A deduplicação continua reconciliada com os
+32.416 representantes, sem alterar os 165 pares da fonte. A comparação com o
+consumo imputado considera as duas regras de domínio. Sete rejeitados permanecem
+auditáveis e o filtro de linhas não gera novas igualdades.
