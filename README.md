@@ -135,6 +135,22 @@ Na execução local de 29/11/2026, o diagnóstico identificou **895 campos vazio
 
 Esses resultados pertencem ao recorte documentado no notebook. Os encaminhamentos para a Silver são propostas de revisão: não há imputação, deduplicação nem alteração dos dados nesta entrega.
 
+## Etapa 3 — Silver: padronização inicial
+
+Os modelos dbt `silver.credito_tratado` e `silver.macro_mensal` começam com
+nomes de colunas em português e `snake_case`, incluindo unidades ou escalas
+documentadas quando aplicável. São views que preservam os dados e as colunas
+técnicas da Bronze. Esta entrega ainda não aplica casting, limpeza, tradução
+dos valores categóricos, deduplicação ou enriquecimento dos contratos.
+
+```powershell
+.\.venv311\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv311\Scripts\python.exe -m src.transformation.construir_silver
+```
+
+Veja o [dicionário de colunas e unidades da Silver](docs/silver.md) para revisar
+as correspondências, as limitações dos metadados e a execução local.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
