@@ -446,3 +446,45 @@ Essa é uma adaptação documentada do escopo, e não uma junção concluída ne
 
 
 O contexto da alternativa Home Credit e os limites temporais estão documentados em [enriquecimento_macro_silver.md](enriquecimento_macro_silver.md).
+
+## Testes automatizados de chaves
+
+O `schema.yml` da Silver declara `not_null` nos componentes das chaves técnicas
+e unicidade composta para os seis modelos. Há também conferência de código e
+referência da série BCB por arquivo/versão. Não há identificador de cliente no
+CSV; esses testes verificam ocorrências de origem e não criam chaves físicas
+nas views.
+
+A execução é `python -m src.transformation.construir_silver --test`.
+O [guia de testes de chaves](testes_chaves_silver.md) descreve as 27 verificações,
+seu alcance e as limitações. Testes de categorias e faixas numéricas continuam
+pendentes.
+
+## Testes automatizados de categorias
+
+O `schema.yml` também declara 26 testes `accepted_values`: cinco campos nos
+cinco modelos de crédito e o código de série em `macro_mensal`. Os domínios
+preservam as categorias atuais, incluindo categorias raras, sem tradução ou
+alteração dos dados. Valores fora das listas geram falha para investigação.
+
+Execute `python -m src.transformation.construir_silver --test-categorias`.
+O [guia dos testes de categorias](testes_categorias_silver.md) detalha os valores,
+a cobertura e a distinção entre categoria válida e preenchimento obrigatório.
+As validações de faixas numéricas são descritas na seção seguinte.
+
+## Testes automatizados de domínio numérico
+
+Foram acrescentados 22 testes com a tag `faixas_silver`: dez em cada uma das
+views `credito_validado` e `credito_imputado_analise` e dois em `macro_mensal`.
+Verificam positividade de renda e montante, limites de idade, durações coerentes
+com a idade, finitude dos valores e domínio percentual da inadimplência BCB.
+Os limites não usam IQR para rejeitar extremos; o IPCA negativo é preservado.
+
+Execute `python -m src.transformation.construir_silver --test-faixas`.
+Os 22 testes passaram em 05/12/2026, sem avisos ou falhas. A cobertura, as
+ausências permitidas e as regras por campo estão no
+[guia de faixas numéricas](testes_faixas_silver.md).
+
+O projeto contém 75 testes declarados: 27 de chaves, 26 de categorias e 22 de
+domínio numérico. Cada grupo foi executado separadamente com aprovação.
+Essas verificações não concluem o EDA 2 ou as demais entregas da etapa 3.
