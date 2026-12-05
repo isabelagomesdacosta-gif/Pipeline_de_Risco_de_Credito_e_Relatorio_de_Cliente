@@ -1,6 +1,6 @@
 # Etapa 3 — Camada Silver
 
-## Incrementos locais: nomes em português e tipos explícitos
+## Padronização de nomes e tipos explícitos
 
 Os modelos dbt criam as views `silver.credito_tratado` e `silver.macro_mensal`
 no PostgreSQL local. 
@@ -116,14 +116,14 @@ o `.env` sem exibir a senha. `profiles.yml` contém apenas referências a variá
 de ambiente; a senha é passada como variável secreta do dbt.
 O schema padrão deste perfil é `silver`, sem um sufixo adicional de schema.
 
-Arquivos principais para revisão:
+Arquivos principais:
 
 - `dbt_project/models/silver/credito_tratado.sql`: aliases das 12 colunas de crédito.
 - `dbt_project/models/silver/macro_mensal.sql`: aliases dos campos macroeconômicos.
 - `dbt_project/models/sources.yml`: referências às duas tabelas Bronze.
 - `dbt_project/macros/converter_data_bcb.sql`: conversão estrita de datas do BCB.
 - `dbt_project/dbt_project.yml` e `dbt_project/profiles.yml`: configuração mínima do dbt.
-- `src/transformation/construir_silver.py`: execução local dos dois modelos.
+- `src/transformation/construir_silver.py`: execução dos modelos Silver.
 
 As próximas entregas implementarão o tratamento de ausências e anomalias,
 regras de duplicatas, categorias em português e testes de qualidade.
@@ -160,5 +160,36 @@ qualidade de negócio da Etapa 3 ainda serão implementados.
 - Oito entradas inválidas rejeitadas: idade/status fracionários, juros não
   numéricos, duas datas impossíveis e três formatos de data incompatíveis.
 
-As verificações locais de conversão não substituem a próxima entrega de testes
+As verificações de conversão não substituem a próxima entrega de testes
 automatizados de qualidade de negócio. Nenhuma linha foi removida ou imputada.
+
+## Investigação anterior ao tratamento de nulos — 05/12/2026
+
+A análise de proporções ausentes, impacto hipotético de exclusão, segmentos,
+correlações, associação com categorias e precisão dos atributos está no
+[notebook de diagnóstico](../notebooks/diagnostico_nulos_silver.ipynb).
+O [registro da linha de pensamento](diagnostico_nulos_silver.md) documenta os
+achados, a relevância de emprego e juros e as decisões ainda pendentes.
+Esse complemento não altera o EDA 1 nem implementa o EDA 2 completo.
+Nenhuma regra de imputação, deduplicação ou tratamento de outliers foi aplicada.
+
+A investigação também inclui boxplots, `describe()`, comparação de média/mediana
+e sensibilidade aos extremos, documentados na seção 7 do registro acima.
+As estatísticas são descritivas e não foram aplicadas como parâmetros de imputação.
+
+## Imputação descritiva e rastreabilidade — 05/12/2026
+
+Após a investigação acima, foi criada a view `silver.credito_imputado_analise`:
+895 ausências de emprego preenchidas com 4 anos e 3.116 de juros com 10,99%.
+O executor `src.transformation.construir_silver` agora inclui esse terceiro modelo.
+O cálculo usa os valores observados por arquivo/checksum e preserva NUMERIC.
+
+`credito_tratado` mantém os observados e NULLs, como entrada futura do ML.
+A nova view expõe os valores preenchidos, os originais, flags e medianas de
+referência. Por usar medianas globais do snapshot, destina-se apenas à análise:
+no ML, a imputação deverá ser ajustada somente no treino.
+
+A comparação de duplicatas nos 12 campos de negócio manteve 165 linhas excedentes,
+330 registros envolvidos e 165 grupos. Nenhuma colisão nova foi criada e nenhuma
+linha foi excluída. O [registro da investigação](diagnostico_nulos_silver.md), seção 8,
+e a Fase 7 do notebook documentam implementação, verificações e limites de uso.

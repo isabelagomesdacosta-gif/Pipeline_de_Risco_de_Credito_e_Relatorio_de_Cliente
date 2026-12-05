@@ -152,6 +152,12 @@ não corrige anomalias de domínio, traduz categorias, deduplica ou enriquece os
 Veja o [dicionário de colunas e unidades da Silver](docs/silver.md) para revisar
 as correspondências, as limitações dos metadados e a execução local.
 
+Para análise descritiva, a view complementar `silver.credito_imputado_analise`
+preenche emprego e juros pela mediana, com valores originais, flags e parâmetros
+visíveis. A origem `credito_tratado` continua sem imputação para permitir ajustar
+o preenchimento apenas no treino do futuro modelo. A investigação e a comparação
+de duplicatas estão em [diagnostico_nulos_silver.md](docs/diagnostico_nulos_silver.md).
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
