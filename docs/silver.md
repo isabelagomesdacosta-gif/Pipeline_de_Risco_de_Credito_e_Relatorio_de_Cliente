@@ -488,3 +488,144 @@ ausências permitidas e as regras por campo estão no
 O projeto contém 75 testes declarados: 27 de chaves, 26 de categorias e 22 de
 domínio numérico. Cada grupo foi executado separadamente com aprovação.
 Essas verificações não concluem o EDA 2 ou as demais entregas da etapa 3.
+
+## EDA 2 — Inadimplência geral e por segmentos
+
+O notebook [02_eda_silver_negocio.ipynb](../notebooks/02_eda_silver_negocio.ipynb)
+realiza a análise de negócio com uma versão explícita de `credito_imputado_analise`,
+em transação consistente e somente leitura. Na execução de 06/12/2026,
+o recorte tem 32.409 registros elegíveis, com 7.088 inadimplentes: 21,87%.
+
+As tabelas e os gráficos mostram taxas e volumes por faixa etária, faixa de
+renda anual e finalidade. Cada segmentação reconcilia com os totais gerais.
+Os cortes de renda são descritivos, na moeda não documentada da fonte, sem
+equivalência com classes econômicas brasileiras. As traduções de finalidade
+são rótulos de apresentação e não alteram os valores no banco.
+
+A faixa de renda até 25.000 apresenta 52,37% de inadimplência (1.283 de 2.450);
+consolidação de dívidas, 28,68% (1.488 de 5.189). A faixa de 60 anos ou mais
+apresenta 30% (24 de 80), com alerta explícito para a base reduzida.
+As associações são descritivas, sem inferência causal ou política de aprovação.
+
+Esse primeiro tópico não inclui ainda distribuições numéricas, correlação,
+proposta de features ou a checagem completa de vazamento de dados. O notebook
+documenta essas pendências e não associa indicadores BCB a datas fictícias.
+
+### Hipóteses de negócio para aprofundamento
+
+A Fase 7 do notebook registra as observações da autora como hipóteses
+exploratórias, separando resultados, possíveis explicações e investigações
+propostas. As comparações por segmento não controlam simultaneamente os demais
+atributos e não comprovam causalidade.
+
+- **Menor renda:** a taxa elevada pode estar associada a menor margem financeira.
+  A fonte não informa despesas e outras obrigações para confirmar essa explicação.
+  Propõe-se cruzar renda com finalidade e proporção empréstimo/renda. Essa razão
+  relaciona o montante à renda anual; não mede parcela mensal ou renda disponível.
+- **Consolidação de dívidas:** a taxa é compatível com a hipótese de endividamento
+  prévio e pressão financeira, mas a finalidade também pode refletir reorganização
+  do orçamento ou busca por juros menores. Propõe-se comparar renda e proporção
+  empréstimo/renda entre finalidades, sem presumir dificuldade de cada solicitante.
+- **60 anos ou mais:** propõe-se investigar a composição por renda e comprometimento,
+  exibindo os volumes dos cruzamentos. Ainda não foi demonstrada menor renda nesse
+  grupo. Com apenas 80 registros, não se generaliza o resultado; a ausência de dados
+  sobre saúde, aposentadoria e capacidade de trabalho impede atribuir a taxa a esses
+  fatores.
+
+Os cruzamentos são aprofundados nas Fases 14 e 15 do notebook. As hipóteses não
+alteram os dados nem definem políticas de aprovação ou exclusão por idade/renda.
+
+### EDA 2 — Distribuições numéricas e correlação com o alvo
+
+As Fases 8 a 11 do notebook acrescentam estatísticas descritivas, histogramas,
+boxplots por classe e matrizes de Pearson e Spearman para oito atributos
+numéricos, incluindo a proporção calculada já existente. O alvo participa das
+correlações, sem ser candidato a preditor ou variável contínua para limpeza.
+
+Todos os passos do EDA 2 foram recalculados com a base tratada, incluindo as
+taxas por segmentos. Os 887 nulos de emprego e os 3.094 de juros são preenchidos
+pelas medianas de quatro anos e 10,99%, respectivamente. Não há nulos nos
+atributos de negócio analisados; as colunas auxiliares de valores observados
+preservam as ausências para auditoria. Os extremos não recebem novos cortes.
+As matrizes exibem uma tabela de contagens, com 32.409 registros por coeficiente.
+A renda usa eixos logarítmicos nos gráficos para legibilidade; essa escolha
+não transforma os valores no banco ou nas correlações.
+
+A Fase 12 compara as correlações de emprego e juros antes e depois da imputação,
+distinguindo os denominadores. Essa comparação é complementar: as distribuições,
+os mapas de correlação e as taxas da análise principal usam a base preenchida.
+A alteração dos coeficientes após imputação não demonstra melhoria preditiva.
+
+Na base preenchida, Pearson entre juros e alvo é aproximadamente 0,320
+(antes, 0,336); Spearman é 0,299 (antes, 0,321). As correlações das proporções
+permanecem em 0,386 e 0,380 por Pearson, pois esses campos não foram imputados.
+
+A conferência entre as duas views verifica as mesmas chaves e os campos não
+imputados. Como idade, renda, finalidade e alvo não mudam, as segmentações
+mantêm as taxas anteriores e os 7.088 inadimplentes em 32.409 registros (21,87%).
+
+As matrizes também mostram associações entre os próprios atributos, úteis para
+investigar redundância. A precisão visual dos coeficientes não comprova identidade
+entre as proporções original e calculada. Associação não demonstra causalidade,
+disponibilidade temporal ou utilidade multivariada; nenhuma feature foi excluída
+por correlação baixa ou selecionada automaticamente por correlação alta.
+
+As observações de negócio anteriores foram preservadas. Proposta de features
+e auditoria explícita de vazamento permanecem como próximos tópicos do EDA 2.
+
+A imputação global é usada somente nesta análise descritiva. O futuro modelo
+de ML deverá ajustar o preenchimento no treino, a partir dos valores observados,
+sem reutilizar as medianas globais desta view na avaliação preditiva.
+
+### EDA 2 — Feature engineering e hipóteses de negócio
+
+As Fases 13 a 16 propõem features a partir da base tratada, com fórmulas sem
+o alvo: proporção calculada já existente, percentual para apresentação, logs
+de renda e montante, flag de consolidação, interação proporção × consolidação
+e faixas descritivas. O dicionário distingue candidatas para avaliação de ML
+e dimensões de apresentação, sem inclusão automática de variáveis redundantes.
+
+Os quatro cruzamentos são renda × proporção, finalidade × renda, finalidade ×
+proporção e idade × renda. Cada um reconcilia os 32.409 registros e 7.088
+inadimplentes; células pequenas são sinalizadas e vazias não recebem taxa zero.
+
+Consolidação mantém taxa superior às demais finalidades em todas as faixas de
+renda analisadas, mas o resultado é descritivo, sem controle completo ou
+comprovação de dificuldade financeira. A renda mediana do grupo 60+ (58.998)
+é superior à do grupo até 29 anos (54.208); não se confirmou que o primeiro
+seja o de menor renda. Os 80 registros continuam exigindo cautela.
+
+O [registro de feature engineering](feature_engineering_silver.md) detalha as
+fórmulas, os resultados e as limitações. A proporção montante/renda anual não
+é comprometimento mensal com parcelas. As propostas foram calculadas em memória,
+sem modificar o banco ou comprovar ganho preditivo. A auditoria explícita de
+disponibilidade e vazamento é descrita a seguir.
+
+### EDA 2 — Checagem explícita de Data Leakage
+
+As Fases 17 a 20 inventariam 35 campos e demonstram, em memória, um conjunto
+conservador de 12 candidatos para o cenário anterior à decisão/precificação.
+O alvo fica separado. Juros e classificação do empréstimo são bloqueados
+preventivamente nos preditores por disponibilidade não comprovada. O histórico
+de inadimplência é mantido como candidato condicional, sob a premissa aceita
+de eventos anteriores conhecidos na solicitação. A fonte não comprova sua
+cronologia individual. Não se afirma que os campos bloqueados sejam
+necessariamente posteriores à inadimplência, nem se removem os campos da Silver.
+
+As verificações confirmam que as fórmulas não consultam diretamente o alvo e
+que os candidatos não contêm metadados ou parâmetros globais de imputação.
+O quadro futuro de ML parte dos valores observados; as análises descritivas
+continuam na base preenchida. A ausência de datas individuais e de horizonte
+do alvo impede certificar disponibilidade temporal dos demais candidatos.
+
+Após restringir X e incluir o histórico anterior, há 28 grupos de preditores
+repetidos (56 registros), dos quais um tem alvos diferentes. Os dados e rótulos
+permanecem intactos.
+O desenho da divisão de avaliação deve considerar esses grupos e a ausência
+de identificador real de cliente. A EDA já examinou os rótulos da amostra inteira;
+essa limitação deve acompanhar a futura avaliação do protótipo.
+
+As verificações executáveis passaram. O [registro da auditoria](auditoria_data_leakage_silver.md)
+detalha o cenário, as decisões por campo, os resultados e as referências.
+A checagem de vazamento do EDA 2 foi realizada com limitações explícitas;
+não equivale a certificar ausência total de vazamento ou implantar o modelo.
