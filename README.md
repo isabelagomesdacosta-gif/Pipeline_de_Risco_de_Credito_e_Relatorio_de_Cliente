@@ -18,6 +18,15 @@ Fluxo previsto: CSV de risco de crédito do Kaggle e indicadores oficiais do Ban
 
 ### Condições para o enriquecimento macroeconômico
 
+**Decisão de escopo:** o `LEFT JOIN` histórico entre contratos e indicadores BCB
+não será realizado na implementação atual. A base escolhida, **Credit Risk
+Dataset**, não contém datas contratuais para determinar a competência de cada
+registro. Os indicadores BCB serão mantidos separados para contexto do relatório.
+A alternativa **Home Credit Default Risk** (`application_train.csv` + `bureau.csv`)
+foi sugerida para praticar `JOIN` com histórico de crédito externo, mas não foi
+adotada. Esse vínculo entre arquivos é distinto do enriquecimento temporal com
+o BCB. Veja a [decisão detalhada](docs/enriquecimento_macro_silver.md).
+
 Na exploração inicial, verificar se a base contém datas reais de referência dos registros. A integração na Silver depende de compatibilidade temporal e de informações disponíveis na data da previsão. Se essas datas não existirem, não atribuir safras fictícias como se fossem observadas: documentar a limitação e definir o uso dos indicadores como contexto do relatório, ou explicitar uma simulação didática antes de implementá-la.
 
 A comparação com indicadores nacionais também exige verificar se conceitos de inadimplência, períodos, população e unidades são compatíveis. Uma taxa agregada de mercado não equivale à probabilidade individual prevista pelo modelo. A escolha das fontes não confirma, por si só, que o dataset represente uma carteira brasileira.
@@ -134,6 +143,40 @@ Instale as dependências de `requirements.txt` e selecione o ambiente `.venv311`
 Na execução local de 29/11/2026, o diagnóstico identificou **895 campos vazios em `person_emp_length` (2,75%)**, **3.116 em `loan_int_rate` (9,56%)**, **165 linhas excedentes idênticas no crédito**, **5 idades acima de 100 anos** e **2 tempos de emprego maiores que a idade**. Os campos vazios são distinguíveis de nulos SQL; as duplicatas não foram excluídas. Não foram encontradas colisões nas chaves técnicas avaliadas, mas a ausência de identificador de cliente/contrato limita a validação de unicidade de negócio.
 
 Esses resultados pertencem ao recorte documentado no notebook. Os encaminhamentos para a Silver são propostas de revisão: não há imputação, deduplicação nem alteração dos dados nesta entrega.
+
+## Etapa 3 — Silver: padronização e tipagem
+
+Os modelos dbt `silver.credito_tratado` e `silver.macro_mensal` começam com
+nomes de colunas em português e `snake_case`, incluindo unidades ou escalas
+documentadas quando aplicável. As views convertem os campos para inteiros,
+decimais e datas, preservando a Bronze e as colunas técnicas de auditoria.
+Vazios nos campos convertidos viram `NULL`, sem imputação. Esta entrega ainda
+não corrige anomalias de domínio, traduz categorias ou enriquece os contratos.
+A view `credito_deduplicado` mantém uma ocorrência por padrão exato dos 12 campos
+observados e por arquivo/checksum, com rastreabilidade de todas as posições originais.
+
+```powershell
+.\.venv311\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv311\Scripts\python.exe -m src.transformation.construir_silver
+```
+
+Veja o [dicionário de colunas e unidades da Silver](docs/silver.md) para revisar
+as correspondências, as limitações dos metadados e a execução local.
+
+Para análise descritiva, a view complementar `silver.credito_imputado_analise`
+preenche emprego e juros pela mediana após a deduplicação, com valores originais,
+flags e parâmetros visíveis. A origem `credito_validado` continua sem imputação para permitir ajustar
+o preenchimento apenas no treino do futuro modelo. A investigação e a comparação
+de duplicatas estão em [diagnostico_nulos_silver.md](docs/diagnostico_nulos_silver.md).
+
+A validação retira do consumo idades acima de 122 anos e tempos de emprego
+maiores que a idade, preservando sete rejeitados em `credito_rejeitado_qualidade`,
+com motivo e linhagem. A base `credito_validado` tem 32.409 registros. As decisões estão no
+[diagnóstico de outliers](docs/diagnostico_outliers_silver.md).
+
+A proporção original é preservada. `credito_validado` acrescenta
+`emprestimo_renda_proporcao_calculada` (montante dividido pela renda anual positiva)
+e um indicador técnico de divergência com a fonte, também propagados à view imputada.
 
 ## Continuidade no VS Code
 

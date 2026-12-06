@@ -1,0 +1,796 @@
+version: 2
+models:
+- name: credito_tratado
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_sha256
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_row_number
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: situacao_moradia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: finalidade_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: classificacao_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: status_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: historico_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+- name: credito_deduplicado
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_sha256
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_row_number
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: situacao_moradia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: finalidade_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: classificacao_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: status_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: historico_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+- name: credito_validado
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_sha256
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_row_number
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: situacao_moradia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: finalidade_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: classificacao_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: status_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: historico_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: idade_anos
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+          maximo: 122
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: renda_anual
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: valor_emprestimo
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: tempo_emprego_anos
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+    - menor_ou_igual_coluna:
+        arguments:
+          coluna_limite: idade_anos
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: taxa_juros_percentual
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: emprestimo_renda_proporcao
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: tempo_historico_credito_anos
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+    - menor_ou_igual_coluna:
+        arguments:
+          coluna_limite: idade_anos
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: emprestimo_renda_proporcao_calculada
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+- name: credito_rejeitado_qualidade
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_sha256
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_row_number
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: situacao_moradia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: finalidade_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: classificacao_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: status_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: historico_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+- name: credito_imputado_analise
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_sha256
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_row_number
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: situacao_moradia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: finalidade_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: classificacao_emprestimo
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: status_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: historico_inadimplencia
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: idade_anos
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+          maximo: 122
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: renda_anual
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: valor_emprestimo
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: tempo_emprego_anos
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+    - menor_ou_igual_coluna:
+        arguments:
+          coluna_limite: idade_anos
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: taxa_juros_percentual
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: emprestimo_renda_proporcao
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: tempo_historico_credito_anos
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+    - menor_ou_igual_coluna:
+        arguments:
+          coluna_limite: idade_anos
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+  - name: emprestimo_renda_proporcao_calculada
+    data_tests:
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+- name: macro_mensal
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - codigo_serie
+        - data_referencia
+      config:
+        tags:
+        - chaves_silver
+        severity: error
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_sha256
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: _source_row_number
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: codigo_serie
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+    - accepted_values:
+        arguments:
+          values:
+          - 4390
+          - 433
+          - 21082
+          quote: false
+        config:
+          tags:
+          - categorias_silver
+          severity: error
+  - name: data_referencia
+    data_tests:
+    - not_null:
+        config:
+          tags:
+          - chaves_silver
+          severity: error
+  - name: valor_indicador_percentual
+    data_tests:
+    - faixa_numerica:
+        arguments: {}
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          maximo: 100
+        config:
+          tags:
+          - faixas_silver
+          severity: error
+          where: codigo_serie = 21082

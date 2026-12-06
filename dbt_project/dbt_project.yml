@@ -1,0 +1,14 @@
+name: risco_credito
+version: '0.1.0'
+config-version: 2
+profile: risco_credito
+
+model-paths: [models]
+test-paths: [tests]
+macro-paths: [macros]
+clean-targets: [target, dbt_packages]
+
+models:
+  risco_credito:
+    silver:
+      +materialized: view

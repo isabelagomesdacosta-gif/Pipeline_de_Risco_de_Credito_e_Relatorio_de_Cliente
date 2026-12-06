@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    description: Dados brutos carregados com rastreabilidade, sem limpeza de negócio.
+    tables:
+      - name: raw_credito
+        description: Todas as versões dos arquivos de crédito carregadas na Bronze.
+      - name: raw_macro_bcb
+        description: Todas as coletas das séries SGS 4390, 433 e 21082 na Bronze.
