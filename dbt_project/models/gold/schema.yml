@@ -1,0 +1,146 @@
+version: 2
+models:
+- name: dim_clientes
+  description: 'Premissa de estudo: uma pessoa por linha elegível na versão selecionada.
+    Perfil identificado tecnicamente por arquivo/versão/posição; identidade real não
+    comprovada na fonte. Consumo BI da Silver imputada.'
+  columns:
+  - name: id_perfil_credito
+    description: Chave técnica do perfil considerado um cliente sob a premissa de
+      estudo, não identificador real de pessoa.
+    data_tests:
+    - not_null
+    - unique
+  - name: idade_anos
+    description: Idade na unidade da fonte, em anos.
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+          maximo: 122
+  - name: faixa_etaria
+    description: Faixas descritivas do EDA, fechadas à direita.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Até 29 anos
+          - 30–39 anos
+          - 40–49 anos
+          - 50–59 anos
+          - 60 anos ou mais
+  - name: renda_anual
+    description: Renda anual na moeda não documentada da fonte.
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: faixa_renda_anual
+    description: Faixas descritivas fixas de renda anual.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Até 25.000
+          - '> 25.000 a 50.000'
+          - '> 50.000 a 75.000'
+          - '> 75.000 a 100.000'
+          - '> 100.000'
+  - name: situacao_moradia
+    description: Código de moradia preservado da Silver.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+  - name: situacao_moradia_descricao
+    description: Descrição de apresentação em português.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Aluguel
+          - Imóvel com hipoteca
+          - Imóvel próprio
+          - Outra situação
+  - name: tempo_emprego_anos
+    description: Tempo de emprego para BI, incluindo preenchimentos por mediana.
+    data_tests:
+    - not_null
+  - name: tempo_emprego_anos_observado
+    description: Valor observado; NULL preservado quando ausente na fonte.
+  - name: tempo_emprego_imputado
+    description: Sinaliza emprego preenchido pela mediana.
+    data_tests:
+    - not_null
+  - name: mediana_emprego_referencia
+    description: Mediana por arquivo/versão usada na imputação descritiva.
+    data_tests:
+    - not_null
+  - name: tempo_historico_credito_anos
+    description: Duração do histórico de crédito em anos, conforme interpretação do
+      projeto.
+    data_tests:
+    - not_null
+  - name: historico_inadimplencia
+    description: 'Código original de histórico anterior: N ou Y; temporalidade individual
+      não comprovada.'
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+  - name: historico_inadimplencia_descricao
+    description: Descrição Sim/Não para o histórico, sem confundir com o alvo atual.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Não
+          - Sim
+  - name: _ingested_at
+    description: Timestamp da ingestão, não data contratual.
+    data_tests:
+    - not_null
+  - name: _source_file
+    description: Arquivo de origem.
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    description: Checksum da versão do arquivo.
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    description: Posição original do representante deduplicado.
+    data_tests:
+    - not_null
+  - name: _quantidade_ocorrencias
+    description: Ocorrências da origem representadas; não quantidade de contratos
+      de um cliente.
+    data_tests:
+    - not_null
+  - name: _posicoes_origem
+    description: Lista das posições representadas para rastreabilidade.
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number

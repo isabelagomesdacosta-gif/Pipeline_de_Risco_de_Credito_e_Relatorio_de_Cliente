@@ -212,6 +212,22 @@ A proporção original é preservada. `credito_validado` acrescenta
 `emprestimo_renda_proporcao_calculada` (montante dividido pela renda anual positiva)
 e um indicador técnico de divergência com a fonte, também propagados à view imputada.
 
+## Etapa 4 — Gold: dimensão de clientes
+
+`gold.dim_clientes` é uma tabela derivada de `silver.credito_imputado_analise`,
+com perfil e faixas de idade/renda, moradia, emprego e histórico de crédito.
+O grão adotado é **uma pessoa por linha elegível na versão selecionada**, como
+premissa para a base de estudo, sem comprovação de identidade real na fonte.
+A chave técnica `id_perfil_credito` e os metadados permitem rastrear cada perfil.
+
+Para construir a tabela e executar seus testes:
+
+```bash
+python -m src.transformation.construir_gold
+```
+
+A dimensão tem 32.409 perfis na versão analisada, sob a premissa de uma pessoa por linha, e 31 testes aprovados. O [guia da Gold](docs/gold.md) detalha o grão, os campos e as limitações.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.
