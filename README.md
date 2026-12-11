@@ -18,18 +18,52 @@ Fluxo previsto: CSV de risco de crédito do Kaggle e indicadores oficiais do Ban
 
 ### Condições para o enriquecimento macroeconômico
 
-**Decisão de escopo:** o `LEFT JOIN` histórico entre contratos e indicadores BCB
-não será realizado na implementação atual. A base escolhida, **Credit Risk
-Dataset**, não contém datas contratuais para determinar a competência de cada
-registro. Os indicadores BCB serão mantidos separados para contexto do relatório.
+A proposta inicial era associar a cada registro de crédito os indicadores
+macroeconômicos de sua **competência**, isto é, seu mês de referência. Por exemplo,
+um empréstimo contratado em março de 2022 receberia a Selic, o IPCA e o indicador
+de inadimplência correspondentes àquele mês. O `LEFT JOIN` (junção à esquerda)
+preservaria os registros de crédito, acrescentando os indicadores quando houvesse
+correspondência temporal.
+
+**Resultado da verificação:** o **Credit Risk Dataset**, escolhido para este
+projeto, não contém data de contratação ou competência dos registros. As datas
+das séries BCB identificam o período dos indicadores; a data de download ou
+ingestão identifica uma operação técnica. Nenhuma delas permite descobrir quando
+cada empréstimo foi contratado. Essa limitação já foi identificada na exploração
+e não representa uma verificação ainda pendente.
+
+**Decisão adotada:** o enriquecimento histórico por `LEFT JOIN` com o BCB não
+será realizado na implementação atual. O uso das fontes fica organizado assim:
+
+- **Risco individual:** os atributos da base de crédito serão usados na análise
+  e na construção do modelo, respeitando as decisões sobre disponibilidade e
+  prevenção de vazamento de dados.
+- **Contexto econômico:** Selic, IPCA e inadimplência da carteira total do BCB
+  serão apresentados separadamente no relatório, com o período de referência
+  explícito. Não serão usados como características históricas dos contratos
+  nem como preditores do modelo atual.
+
+Não serão atribuídos aos contratos o mês do download, da ingestão ou um mês
+arbitrário como se fossem datas reais. Se essa integração for retomada, será
+necessária uma fonte com datas e vínculo confiável com os registros. Para uso
+preditivo, também será preciso verificar quando os indicadores foram publicados
+e quais versões estavam disponíveis na decisão: competência mensal não comprova
+disponibilidade naquele instante.
+
 A alternativa **Home Credit Default Risk** (`application_train.csv` + `bureau.csv`)
-foi sugerida para praticar `JOIN` com histórico de crédito externo, mas não foi
-adotada. Esse vínculo entre arquivos é distinto do enriquecimento temporal com
-o BCB. Veja a [decisão detalhada](docs/enriquecimento_macro_silver.md).
+foi sugerida para praticar uma junção com histórico externo de crédito, mas não
+foi adotada. Essa associação entre arquivos tem finalidade diferente da junção
+temporal com o BCB e não resolve automaticamente a falta de datas da base escolhida.
 
-Na exploração inicial, verificar se a base contém datas reais de referência dos registros. A integração na Silver depende de compatibilidade temporal e de informações disponíveis na data da previsão. Se essas datas não existirem, não atribuir safras fictícias como se fossem observadas: documentar a limitação e definir o uso dos indicadores como contexto do relatório, ou explicitar uma simulação didática antes de implementá-la.
+Por fim, **inadimplência nacional e risco individual são medidas distintas**.
+A série BCB `21082` descreve a inadimplência da carteira total, incluindo recursos
+livres e direcionados; não equivale à probabilidade de inadimplência prevista
+para um cliente. Sua interpretação exige considerar conceitos, períodos,
+populações e unidades. Não foi comprovado que o dataset do Kaggle represente
+uma carteira brasileira, portanto a apresentação conjunta no relatório não
+implica comparação direta ou equivalência entre essas populações.
 
-A comparação com indicadores nacionais também exige verificar se conceitos de inadimplência, períodos, população e unidades são compatíveis. Uma taxa agregada de mercado não equivale à probabilidade individual prevista pelo modelo. A escolha das fontes não confirma, por si só, que o dataset represente uma carteira brasileira.
+Veja a [decisão detalhada](docs/enriquecimento_macro_silver.md).
 
 ## Stack tecnológica escolhida
 
