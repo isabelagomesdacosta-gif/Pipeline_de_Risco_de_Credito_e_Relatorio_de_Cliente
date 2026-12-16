@@ -135,4 +135,3 @@ com motivo e linhagem. A base `credito_validado` tem 32.409 registros. As decis�
 A proporção original é preservada. `credito_validado` acrescenta
 `emprestimo_renda_proporcao_calculada` (montante dividido pela renda anual positiva)
 e um indicador técnico de divergência com a fonte, também propagados à view imputada.
-
