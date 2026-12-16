@@ -165,7 +165,7 @@ models:
     - not_null
     - accepted_values:
         arguments:
-          values:
+          values: &id001
           - EDUCATION
           - MEDICAL
           - VENTURE
@@ -371,3 +371,133 @@ models:
         - _source_sha256
         - codigo_serie
         - data_referencia
+- name: abt_credito
+  description: 'ABT de candidatos condicionais: valores observados, alvo separado
+    e grupo de avaliação sem alvo.'
+  config:
+    meta:
+      feature_columns:
+      - idade_anos
+      - renda_anual
+      - situacao_moradia
+      - tempo_emprego_anos
+      - finalidade_emprestimo
+      - valor_emprestimo
+      - tempo_historico_credito_anos
+      - historico_inadimplencia
+      - emprestimo_renda_proporcao_calculada
+      - renda_anual_log1p
+      - valor_emprestimo_log1p
+      - proporcao_x_consolidacao
+      target_column: flag_inadimplente
+      group_column: _grupo_avaliacao
+      key_column: id_registro_credito
+      source_model: credito_validado
+      historico_inadimplencia_premissa: Eventos anteriores conhecidos na solicitação;
+        temporalidade individual não comprovada.
+  columns:
+  - name: id_registro_credito
+    data_tests:
+    - not_null
+    - unique
+    - relationships:
+        arguments:
+          to: ref('fct_contratos')
+          field: id_registro_credito
+  - name: _grupo_avaliacao
+    description: Assinatura dos preditores de base, sem alvo; não identifica pessoas
+      e não entra em X.
+    data_tests:
+    - not_null
+  - name: idade_anos
+    data_tests:
+    - not_null
+  - name: renda_anual
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: situacao_moradia
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+  - name: tempo_emprego_anos
+  - name: finalidade_emprestimo
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: *id001
+          quote: true
+  - name: valor_emprestimo
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: tempo_historico_credito_anos
+    data_tests:
+    - not_null
+  - name: historico_inadimplencia
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+  - name: emprestimo_renda_proporcao_calculada
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: renda_anual_log1p
+    data_tests:
+    - not_null
+  - name: valor_emprestimo_log1p
+    data_tests:
+    - not_null
+  - name: proporcao_x_consolidacao
+    data_tests:
+    - not_null
+  - name: flag_inadimplente
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+  - name: _ingested_at
+    data_tests:
+    - not_null
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number

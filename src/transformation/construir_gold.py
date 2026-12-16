@@ -28,7 +28,7 @@ def main() -> None:
         result = dbtRunner().invoke([
             "test" if args.test else "build",
             "--project-dir", project_dir, "--profiles-dir", project_dir,
-            "--select", "dim_clientes", "fct_contratos", "agg_carteira", "contexto_macro_mensal",
+            "--select", "path:models/gold",
         ])
         if not result.success:
             raise SystemExit("Falha na construção ou validação da Gold; consulte o resultado do dbt.")
