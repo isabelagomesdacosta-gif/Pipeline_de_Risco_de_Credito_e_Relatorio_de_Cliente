@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relatório de cliente | $titulo_cliente</title>
+  <style>$css</style>
+</head>
+<body>
+$controles
+<main class="report">
+<section class="page">
+  <header class="brand">
+    <div class="brandmark"><div class="logo" aria-hidden="true">C</div><div><strong>CRÉDITO EM FOCO</strong><small>Pipeline de risco de crédito • Isabela Gomes da Costa</small></div></div>
+    <div class="edition">RELATÓRIO DE CLIENTE<br>$gerado_em</div>
+  </header>
+  <p class="eyebrow">Visão individual / carteira de estudo</p>
+  <h1>Cliente $numero_origem</h1>
+  <div class="subhead">$finalidade • Identificação técnica <code>$id_curto</code><br>Cada registro elegível é considerado um cliente nesta versão, conforme a premissa do estudo.</div>
+  <section class="hero $classe_css" aria-label="Resultado previsto e encaminhamento">
+    <div><small>PROBABILIDADE ESTIMADA DE INADIMPLÊNCIA</small><div class="score-number">$probabilidade</div>
+    <div class="scale" aria-hidden="true"><div class="low"></div><div class="mid"></div><div class="high"></div>$marcador</div>
+    <div class="scale-labels"><span>0%</span><span>20%</span><span>50%</span><span>100%</span></div>
+    <p class="hero-note">$nota_score</p></div>
+    <div class="hero-right"><span class="badge $classe_css">$faixa</span><h2>$recomendacao</h2><div class="small muted">$regra_score</div><p class="hero-note">Encaminhamento sugerido pela política didática. Nenhuma decisão é executada.</p></div>
+  </section>
+  <div class="metrics">
+    <div class="metric"><span class="label">Valor do empréstimo</span><strong>$valor_emprestimo</strong><small>Unidade monetária da fonte</small></div>
+    <div class="metric"><span class="label">Renda anual</span><strong>$renda_anual</strong><small>Unidade monetária da fonte / ano</small></div>
+    <div class="metric"><span class="label">Empréstimo / renda anual</span><strong>$proporcao</strong><small>Montante ÷ renda anual; não é parcela mensal</small></div>
+  </div>
+  <div class="two-col">
+    <section><h2>Perfil cadastral</h2><div class="facts">$perfil</div></section>
+    <section><h2>Resumo do contrato</h2><div class="facts">$contrato</div></section>
+  </div>
+  <section class="section"><div class="section-heading"><h2>Cliente e média da carteira</h2><small>$total_carteira registros da mesma versão</small></div>
+    <table><thead><tr><th>Indicador</th><th class="num">Cliente</th><th class="num">Média da carteira</th><th class="num">Diferença</th></tr></thead><tbody>$comparacao</tbody></table>
+    <p class="comparison-note">$nota_comparacao</p>
+  </section>
+  <footer class="footer"><span>Moeda e periodicidade dos juros não documentadas na fonte. Não assumir R$$ ou taxa anual.</span><span>01 / 02</span></footer>
+</section>
+<section class="page">
+  <header class="brand"><div class="brandmark"><div class="logo" aria-hidden="true">C</div><div><strong>CONTEXTO E RASTREABILIDADE</strong><small>Cliente $numero_origem • $id_curto</small></div></div><div class="edition">LEITURA COMPLEMENTAR<br>02 / 02</div></header>
+  <p class="eyebrow">Referência de mercado / Banco Central do Brasil</p><h2>Contexto macroeconômico disponível</h2>
+  <p class="subhead">Últimas observações armazenadas na Gold. A competência de cada indicador aparece abaixo; não representa o mês de contratação deste cliente.</p>
+  <div class="macro-grid">$macro</div>
+  <div class="note warning"><strong>Comparação contextual, sem equivalência direta.</strong> A carteira apresenta <strong>$taxa_carteira</strong> de registros inadimplentes. O BCB mede a parcela do saldo da carteira nacional com atraso superior a 90 dias, incluindo crédito livre e direcionado. A probabilidade do cliente é uma estimativa do modelo. São populações, períodos e denominadores diferentes; não calculamos diferença ou “vezes o risco de mercado”.</div>
+  <p class="sources">$fontes_macro</p>
+  <section class="section"><h2>Política de encaminhamento do estudo</h2><div class="rules">
+    <div class="rule"><strong>Baixo • p &lt; 20%</strong>Aprovação automática</div><div class="rule"><strong>Médio • 20% ≤ p &lt; 50%</strong>Análise manual / ajuste de taxa</div><div class="rule"><strong>Alto • p ≥ 50%</strong>Recusa</div>
+  </div><p class="comparison-note">As faixas usam probabilidade sem arredondar. O limiar binário de avaliação do modelo é separado dessa política. Não há cálculo de nova taxa de juros ou validação de uma política real de concessão.</p></section>
+  <section class="section"><h2>Como interpretar esta previsão</h2><div class="note">$explicacao_particao</div><p class="small muted">A fonte não fornece data contratual, horizonte detalhado do evento ou ID real de cliente. O histórico de inadimplência é considerado informação anterior à solicitação, sob a premissa documentada. Não foi comprovado que esta seja uma carteira brasileira. Não há validação temporal ou externa.</p></section>
+  <section class="section"><h2>Origem e execução</h2><div class="audit-grid">$auditoria</div></section>
+  <footer class="footer"><span>Produto de estudo • leitura de gold.* • sem alteração de dados ou execução de concessão de crédito.</span><span>Isabela Gomes da Costa</span></footer>
+</section>
+</main>
+</body>
+</html>
