@@ -15,6 +15,9 @@ __pycache__/
 !.env.example
 kaggle.json
 
+# Artefatos ML, modelos serializados e previsoes por registro
+artifacts/ml/
+
 # Artefatos locais de execução do dbt
 dbt_project/target/
 dbt_project/logs/
