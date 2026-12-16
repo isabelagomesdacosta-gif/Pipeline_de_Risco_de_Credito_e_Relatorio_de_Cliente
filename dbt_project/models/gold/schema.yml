@@ -144,3 +144,186 @@ models:
         - _source_file
         - _source_sha256
         - _source_row_number
+- name: fct_contratos
+  description: Um registro de crédito elegível, ligado ao perfil técnico. Métricas
+    descritivas, sem BCB ou score inventado.
+  columns:
+  - name: id_registro_credito
+    data_tests:
+    - not_null
+    - unique
+  - name: id_perfil_credito
+    data_tests:
+    - not_null
+    - unique
+    - relationships:
+        arguments:
+          to: ref('dim_clientes')
+          field: id_perfil_credito
+  - name: finalidade_emprestimo
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+  - name: finalidade_emprestimo_descricao
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Educação
+          - Despesas médicas
+          - Empreendimento
+          - Pessoal
+          - Consolidação de dívidas
+          - Melhoria do imóvel
+          quote: true
+  - name: valor_emprestimo
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: taxa_juros_percentual
+    data_tests:
+    - not_null
+  - name: taxa_juros_percentual_observada
+  - name: taxa_juros_imputada
+    data_tests:
+    - not_null
+  - name: mediana_juros_referencia
+    data_tests:
+    - not_null
+  - name: classificacao_emprestimo
+    data_tests:
+    - not_null
+  - name: emprestimo_renda_proporcao
+    data_tests:
+    - not_null
+  - name: emprestimo_renda_proporcao_calculada
+    data_tests:
+    - not_null
+  - name: emprestimo_renda_percentual
+    data_tests:
+    - not_null
+  - name: _proporcao_renda_divergente
+    data_tests:
+    - not_null
+  - name: flag_inadimplente
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+  - name: probabilidade_inadimplencia
+    description: NULL enquanto não existir saída de modelo; não substituir pelo alvo.
+  - name: faixa_risco
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Não avaliado
+          quote: true
+  - name: recomendacao_sugerida
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Não avaliado
+          quote: true
+  - name: _ingested_at
+    data_tests:
+    - not_null
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    data_tests:
+    - not_null
+  - name: _quantidade_ocorrencias
+    data_tests:
+    - not_null
+  - name: _posicoes_origem
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+- name: contexto_macro_mensal
+  description: Indicadores BCB mensais separados dos contratos. Preserva arquivo,
+    versão e referência.
+  columns:
+  - name: id_observacao_macro
+    data_tests:
+    - not_null
+    - unique
+  - name: codigo_serie
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - 4390
+          - 433
+          - 21082
+          quote: false
+  - name: indicador
+    data_tests:
+    - not_null
+  - name: unidade
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - '% a.m.'
+          - '%'
+          quote: true
+  - name: data_referencia
+    data_tests:
+    - not_null
+  - name: valor_indicador_percentual
+    data_tests:
+    - not_null
+    - faixa_numerica: {}
+  - name: _ingested_at
+    data_tests:
+    - not_null
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - codigo_serie
+        - data_referencia

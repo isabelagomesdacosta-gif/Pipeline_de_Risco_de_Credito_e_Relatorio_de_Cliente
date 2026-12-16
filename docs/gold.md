@@ -92,8 +92,9 @@ python -m src.transformation.construir_gold
 ```
 
 O executor usa a configuração do `.env`, sem imprimir credenciais. Executa
-`dbt build --select dim_clientes`, materializando a dimensão e executando
-seus testes. Para testar a tabela existente:
+`dbt build` seleciona `dim_clientes`, `fct_contratos` e
+`contexto_macro_mensal`, materializando as três tabelas e executando seus testes.
+Para testar as tabelas existentes:
 
 ```bash
 python -m src.transformation.construir_gold --test
@@ -121,3 +122,39 @@ passaram, sem falhas, avisos ou testes ignorados. A conferência das relações
 confirmou uma tabela física em `gold` e a permanência das seis views em `silver`.
 Há 887 registros com emprego imputado e seus valores observados continuam nulos
 no auxiliar de auditoria. Esses resultados descrevem as fontes dessa execução.
+
+## gold.fct_contratos — métricas do registro de crédito
+
+O grão é uma ocorrência elegível por arquivo/versão/posição. `id_registro_credito`
+e `id_perfil_credito` usam a mesma chave técnica e vinculam a fato à dimensão
+sem perder ou multiplicar registros. Não são identificadores reais de contratos.
+
+A fonte é a Silver preenchida, para BI. A fato preserva finalidade original e
+descrição em português, montante, juros, classificação e proporção original.
+Acrescenta a proporção calculada em escala percentual e renomeia o alvo para
+`flag_inadimplente`. A proporção é montante/renda anual, não parcela mensal.
+
+Juros preenchidos são uma medida descritiva, não taxa efetivamente contratada.
+`taxa_juros_percentual_observada`, a flag e a mediana de referência permitem
+distinguir os 3.094 preenchimentos dos valores observados. O consumo que exige
+a taxa da fonte deve consultar a coluna observada, admitindo ausência.
+
+Não há junção temporal com BCB ou data de contratação inventada. Enquanto não
+existir saída de modelo, `probabilidade_inadimplencia` é `NULL`, e `faixa_risco`
+e `recomendacao_sugerida` são “Não avaliado”. O alvo observado não substitui o
+score. Os limites 0,20/0,50 acordados no README serão aplicados quando houver
+probabilidades válidas, numa entrega futura.
+
+## gold.contexto_macro_mensal — referência econômica separada
+
+Materializa as observações BCB no formato longo, uma linha por série, referência
+e origem, com nome e unidade de apresentação. Selic é acumulada no mês (% a.m.);
+IPCA é variação mensal (%); 21082 é inadimplência da carteira total (%), incluindo
+recursos livres e direcionados. IPCA negativo continua válido.
+
+As datas mensais pertencem aos indicadores e não são atribuídas aos contratos.
+O relatório poderá selecionar o período e a versão da coleta, identificando-os
+explicitamente. A tabela preserva todas as versões e não escolhe silenciosamente
+a mais recente. Não estabelece equivalência entre carteira brasileira, população
+Kaggle e probabilidade individual, nem garante disponibilidade histórica na
+competência de referência.

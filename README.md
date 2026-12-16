@@ -228,6 +228,24 @@ python -m src.transformation.construir_gold
 
 A dimensão tem 32.409 perfis na versão analisada, sob a premissa de uma pessoa por linha, e 31 testes aprovados. O [guia da Gold](docs/gold.md) detalha o grão, os campos e as limitações.
 
+### Fato de contratos e contexto macroeconômico
+
+`gold.fct_contratos` reúne os 32.409 registros tratados, com vínculo técnico
+ao perfil, finalidade em português, valor, juros e proporções empréstimo/renda.
+Os juros observados, a flag de imputação e a mediana de referência permitem
+distinguir informação da fonte de preenchimento descritivo.
+
+A probabilidade permanece `NULL`, e faixa/recomendação ficam como “Não avaliado”
+até existir saída de modelo. O alvo observado fica em `flag_inadimplente`.
+
+`gold.contexto_macro_mensal` apresenta as 216 observações BCB com indicador,
+unidade e referência. Não há associação histórica aos contratos, pois a base
+de crédito não informa suas datas. O contexto econômico permanece separado,
+conforme a decisão de escopo.
+
+O executor Gold constrói e testa a dimensão, a fato e o contexto macroeconômico.
+Veja os campos e as limitações no [guia da Gold](docs/gold.md).
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.

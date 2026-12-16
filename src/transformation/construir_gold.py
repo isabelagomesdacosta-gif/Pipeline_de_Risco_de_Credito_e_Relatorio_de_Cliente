@@ -8,7 +8,7 @@ from src.database.config import PROJECT_ROOT, get_db_config
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--test", action="store_true", help="Testa a dimensão existente, sem reconstruí-la.")
+    parser.add_argument("--test", action="store_true", help="Testa os modelos Gold existentes, sem reconstruí-los.")
     args = parser.parse_args()
     from dbt.cli.main import dbtRunner
 
@@ -28,7 +28,7 @@ def main() -> None:
         result = dbtRunner().invoke([
             "test" if args.test else "build",
             "--project-dir", project_dir, "--profiles-dir", project_dir,
-            "--select", "dim_clientes",
+            "--select", "dim_clientes", "fct_contratos", "contexto_macro_mensal",
         ])
         if not result.success:
             raise SystemExit("Falha na construção ou validação da Gold; consulte o resultado do dbt.")
