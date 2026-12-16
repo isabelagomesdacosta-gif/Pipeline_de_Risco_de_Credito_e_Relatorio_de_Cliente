@@ -5,7 +5,34 @@ Construção de um fluxo de Analytics Engineering, desde a ingestão de dados br
 
 Projeto prático de nível intermediário, com carga horária máxima de 30 horas. O objetivo é apoiar a análise da carteira e a avaliação individual de risco por meio de uma base confiável, documentada e testada, um modelo simples e interpretável de inadimplência e um relatório de cliente.
 
-Fluxo previsto: CSV de risco de crédito do Kaggle e indicadores oficiais do Banco Central do Brasil (BCB), Selic e IPCA → Bronze (dados brutos e metadados) → Silver (limpeza, tipagem, testes e integração temporal) → Gold (base de consumo e ABT) → modelo preditivo → `gold_score_clientes` → relatório individual.
+Fluxo: CSV de risco de crédito do Kaggle → Bronze (dados brutos e metadados) → Silver (limpeza, tipagem e testes) → Gold (base de consumo e ABT) → modelo preditivo → `gold.score_clientes` → relatório individual. Os indicadores oficiais do Banco Central do Brasil (BCB) seguem em tabelas separadas para contexto, sem junção temporal com contratos, conforme a decisão abaixo.
+
+## Etapa 5 — experimentos de previsão
+
+A implementação em `src/ml/` compara regressão logística e árvore de decisão,
+com a distribuição original, undersampling e SMOTENC, usando busca por holdout
+ou validação cruzada de cinco folds: 12 combinações. O balanceamento e o
+pré-processamento são ajustados somente no treino; calibração, validação e teste
+preservam a proporção natural do alvo. Padrões de entrada iguais ficam na mesma
+partição para evitar vazamento.
+
+```powershell
+.venv311\Scripts\python.exe -m src.ml.train_predict --preparar
+.venv311\Scripts\python.exe -m src.ml.train_predict --salvar-banco
+```
+
+O vencedor é escolhido na validação por average precision e recebe um limiar
+didático por F1. O teste é reservado à avaliação final. A gravação preserva a
+chave técnica e identifica a partição de cada previsão; resultados sobre treino
+não equivalem a desempenho fora da amostra. As faixas de risco 0,20/0,50
+permanecem distintas do limiar binário escolhido.
+
+Consulte o [desenho dos experimentos e suas limitações](docs/ml.md) e o
+[registro dos resultados](docs/resultados_modelos.md), com o
+[notebook de revisão](notebooks/03_modelo_risco.ipynb). Artefatos, modelos
+serializados e previsões por registro ficam fora do versionamento em
+`artifacts/ml/`. Os resultados são de estudo, sem validação para decisões reais
+de concessão de crédito.
 
 ## Decisão sobre as fontes de dados — opção 4.1
 

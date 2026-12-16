@@ -1,4 +1,4 @@
-# Ingestão Kaggle e API SGS/BCB (demais dependências entram nas próximas tarefas).
+# Ingestão Kaggle e API SGS/BCB
 kagglehub==1.0.3
 requests==2.34.2
 urllib3==2.8.0
@@ -18,3 +18,10 @@ ipykernel==7.4.0
 # Transformações SQL no PostgreSQL
 dbt-core==1.12.8
 dbt-postgres==1.11.0
+
+# Experimentos de classificacao, reamostragem e persistencia de modelos
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2
+scipy==1.17.1
+joblib==1.6.0
+threadpoolctl==3.8.0
