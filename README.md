@@ -212,7 +212,86 @@ A proporção original é preservada. `credito_validado` acrescenta
 `emprestimo_renda_proporcao_calculada` (montante dividido pela renda anual positiva)
 e um indicador técnico de divergência com a fonte, também propagados à view imputada.
 
-## Etapa 4 — Gold: dimensão de clientes
+## Etapa 4 — Gold: premissas iniciais de negócio
+
+Premissas acordadas em 11/12/2026 para as views de consumo analítico e a futura
+ABT — Analytical Base Table (Tabela de Base Analítica). Esta seção define regras
+para a implementação; não significa que as views Gold ou o modelo já existam.
+
+### Taxa de inadimplência observada
+
+```text
+taxa_inadimplencia_pct =
+    (registros com status_inadimplencia = 1 / registros com alvo válido) × 100
+```
+
+O alvo válido tem código `0` ou `1`. A métrica descreve a frequência de
+inadimplência no recorte analisado, calculada a partir do desfecho observado,
+e não de probabilidades previstas. Não há informação suficiente para distinguir
+contratos ativos/encerrados ou interpretar o indicador como taxa mensal.
+Denominador zero resulta em `NULL`, sem assumir taxa zero.
+
+Para este estudo, adotamos a premissa de que cada linha elegível da base tratada
+representa uma pessoa/cliente distinta dentro da versão selecionada. Assim,
+as contagens de registros também são interpretadas como contagens de clientes
+sob essa hipótese. A fonte não tem ID real nem informações complementares para
+comprovar a unicidade por pessoa; a chave permanece técnica e versões diferentes
+não devem ser somadas para contar clientes únicos.
+
+### Proporção entre empréstimo e renda anual
+
+```text
+emprestimo_renda_proporcao_calculada = valor_emprestimo / renda_anual
+```
+
+Reutilizar a coluna calculada da Silver. Por exemplo, um montante de 10.000
+e renda anual de 50.000 resultam em razão `0,20`, equivalente a `20%` na
+apresentação. A moeda da fonte não está documentada.
+
+O indicador é uma relação entre montante e renda anual, frequentemente chamada
+de Loan-to-Income Ratio. Não mede comprometimento mensal com parcelas ou renda
+disponível: faltam prazo, prestação, despesas e demais dívidas. A versão percentual
+é apenas outra escala da mesma informação, sem duplicação automática no ML.
+Renda ausente, zero ou negativa impede o cálculo e deve produzir `NULL` com
+tratamento de qualidade explícito, sem divisão inválida ou substituição por zero.
+
+### Faixas de risco e recomendações sugeridas
+
+Adotar inicialmente os intervalos abaixo como **política didática parametrizável**,
+com `p` representando a probabilidade estimada pelo modelo para a classe
+inadimplente (`1`), na escala de `0` a `1`.
+
+| Condição | Faixa de risco | Recomendação sugerida |
+| --- | --- | --- |
+| `0 ≤ p < 0,20` | Baixo | Aprovar |
+| `0,20 ≤ p < 0,50` | Médio | Revisão manual / avaliar ajuste de taxa |
+| `0,50 ≤ p ≤ 1` | Alto | Negar crédito |
+
+Os intervalos não se sobrepõem: `p = 0,20` pertence ao médio risco e `p = 0,50`
+ao alto risco. As recomendações representam o cenário didático do projeto,
+sem executar aprovação, alteração de juros ou recusa real.
+
+Esses cortes não são padrões universais ou limites já validados. Após o treino,
+será necessário avaliar desempenho, qualidade das probabilidades e custos dos
+erros antes de confirmar ou ajustar a política, sem otimização no teste final.
+Veja a [referência sobre limiares de decisão](https://scikit-learn.org/stable/modules/classification_threshold.html).
+
+### Registros sem score e separação entre etapas
+
+Na etapa 4, as views podem calcular as métricas observadas e preparar as entradas
+do modelo. As faixas de risco e recomendações dependem da futura saída do modelo.
+Enquanto não houver score, `p` permanece `NULL` e a classificação/recomendação
+deve indicar **não avaliado**, sem converter ausência em baixo risco. Scores
+fora de `[0,1]` ou não finitos devem ser sinalizados como inválidos.
+
+Não usar `loan_status`/`status_inadimplencia`, classificação do credor ou taxa
+de inadimplência de um segmento como substitutos da probabilidade individual.
+O alvo permanece separado dos preditores. A Gold destinada ao ML deve preservar
+valores observados para ajustar imputação no treino; a view preenchida da Silver
+continua adequada ao consumo descritivo. O BCB permanece como contexto separado,
+conforme a decisão de enriquecimento macroeconômico.
+
+### Modelos Gold implementados
 
 `gold.dim_clientes` é uma tabela derivada de `silver.credito_imputado_analise`,
 com perfil e faixas de idade/renda, moradia, emprego e histórico de crédito.
@@ -220,46 +299,47 @@ O grão adotado é **uma pessoa por linha elegível na versão selecionada**, co
 premissa para a base de estudo, sem comprovação de identidade real na fonte.
 A chave técnica `id_perfil_credito` e os metadados permitem rastrear cada perfil.
 
+O projeto também cria `id_registro_credito` para vincular o registro entre ABT,
+fato e futuro score/relatório. A chave compacta simplifica os relacionamentos;
+a tripla de origem poderia cumprir essa função diretamente. Seu papel e seus
+limites de cibersegurança estão no [guia da Gold](docs/gold.md): hashes não
+substituem autenticação, autorização, anonimização ou conferência dos valores.
+
 Para construir a tabela e executar seus testes:
 
 ```bash
 python -m src.transformation.construir_gold
 ```
 
-A dimensão tem 32.409 perfis na versão analisada, sob a premissa de uma pessoa por linha, e 31 testes aprovados. O [guia da Gold](docs/gold.md) detalha o grão, os campos e as limitações.
+O executor constrói os cinco modelos Gold e executa seus testes:
 
-### Fato de contratos e contexto macroeconômico
+| Modelo | Grão e uso |
+| --- | --- |
+| `gold.dim_clientes` | Perfil de uma pessoa por linha elegível na versão selecionada, sob a premissa de estudo |
+| `gold.fct_contratos` | Registro de crédito com métricas financeiras, alvo e vínculo técnico ao perfil |
+| `gold.agg_carteira` | Métricas agregadas por arquivo/versão, sem competência mensal fictícia |
+| `gold.contexto_macro_mensal` | Observação BCB por série, referência e origem; contexto separado dos contratos |
+| `gold.abt_credito` | Registro com 12 candidatos a features, alvo separado e valores observados para ML |
 
-`gold.fct_contratos` reúne os 32.409 registros tratados, com vínculo técnico
-ao perfil, finalidade em português, valor, juros e proporções empréstimo/renda.
-Os juros observados, a flag de imputação e a mediana de referência permitem
-distinguir informação da fonte de preenchimento descritivo.
+`agg_carteira` adapta a proposta de `agg_carteira_mensal`: a fonte não tem datas
+contratuais para calcular métricas mensais reais. A soma dos montantes dos
+registros inadimplentes é descritiva, sem representar saldo devedor ou perda
+esperada. Na fato, a probabilidade permanece `NULL` e a faixa/recomendação
+permanece “Não avaliado” enquanto não houver modelo.
 
-A probabilidade permanece `NULL`, e faixa/recomendação ficam como “Não avaliado”
-até existir saída de modelo. O alvo observado fica em `flag_inadimplente`.
+A ABT não recebe a imputação global do consumo BI: preserva os nulos de emprego
+para ajuste no treino. O `config.meta` em `dbt_project/models/gold/schema.yml`
+declara os 12 candidatos, o alvo e o grupo de avaliação. Metadados e grupo não
+devem ser incluídos automaticamente como preditores.
 
-`gold.contexto_macro_mensal` apresenta as 216 observações BCB com indicador,
-unidade e referência. Não há associação histórica aos contratos, pois a base
-de crédito não informa suas datas. O contexto econômico permanece separado,
-conforme a decisão de escopo.
+Na execução de 11/12/2026, os cinco modelos foram construídos e **125 testes
+passaram**, sem falhas. Dimensão, fato e ABT têm 32.409 registros cada;
+o agregado tem uma linha e o contexto BCB, 216 observações.
+O [guia da Gold](docs/gold.md) detalha o grão, as métricas, a execução e as limitações.
 
-O executor Gold constrói e testa a dimensão, a fato e o contexto macroeconômico.
-Veja os campos e as limitações no [guia da Gold](docs/gold.md).
-
-### Agregação da carteira por versão
-
-`gold.agg_carteira` agrega a fato por arquivo e checksum da versão, com volume
-emprestado, ticket médio, quantidade de inadimplentes e taxa observada.
-Ela adapta a proposta de `agg_carteira_mensal`: a fonte não tem datas contratuais
-para produzir uma série mensal real.
-
-Na versão analisada, são 32.409 registros, 7.088 inadimplentes e taxa de 21,87%.
-O volume total é 310.882.900 e o ticket médio, 9.592,49, na moeda não documentada
-da fonte. O montante associado aos registros inadimplentes soma 76.933.675;
-essa medida não representa saldo devedor atual ou perda esperada.
-
-Os testes reconciliam contagens e valores diretamente com a Silver.
-Veja o [guia da Gold](docs/gold.md) para as fórmulas e limitações.
+**Entrega da etapa 4 revisada em 16/12/2026:** os cinco modelos foram revisados
+e os 125 testes Gold novamente aprovados. Treinamento, avaliação do modelo,
+preenchimento dos scores e relatório final ficam para as próximas etapas.
 
 ## Continuidade no VS Code
 

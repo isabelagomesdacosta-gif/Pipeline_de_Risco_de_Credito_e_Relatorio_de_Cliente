@@ -43,6 +43,73 @@ Na análise da carteira, selecionar uma versão consistente; somar versões do
 mesmo CSV pode contar representações repetidas. A tabela não escolhe
 silenciosamente a versão mais recente.
 
+### Decisão de modelagem: por que criar id_registro_credito
+
+`id_registro_credito` foi criado na implementação do projeto; ele não existe
+no CSV original do Kaggle. A decisão é manter uma chave técnica compacta,
+calculada pela mesma macro de `id_perfil_credito`, para relacionar ABT, fato,
+perfil e, futuramente, o resultado do modelo e o relatório do cliente.
+Ela permanece fora dos preditores, pois identifica uma linha e não descreve
+o risco de crédito.
+
+O requisito é identificar consistentemente o registro. MD5 não é obrigatório:
+uma alternativa seria usar diretamente a chave composta por arquivo, checksum
+e posição. Optamos pelo identificador compacto para simplificar as junções,
+mantendo a tripla original disponível para conferência e rastreabilidade.
+Não usamos uma simples numeração que poderia mudar ao reordenar as tabelas.
+
+Exemplo: ao prever o score de uma linha da ABT, a chave permite devolver o
+resultado ao registro correspondente da fato. Associar resultados apenas pela
+posição de um DataFrame, depois de filtros ou ordenações, poderia atribuir a
+previsão ao perfil errado. A chave oferece um vínculo explícito, cuja unicidade
+e correspondência são verificadas pelos testes.
+
+### Relação com cibersegurança e seus limites
+
+**Integridade e rastreabilidade:** a identificação consistente contribui para
+detectar vínculos quebrados, registros duplicados e associações incorretas entre
+perfil, contrato e score. Os metadados permitem localizar a versão de origem
+em uma investigação ou reprocessamento. A chave, isoladamente, não detecta toda
+alteração: mudar um valor na Gold sem alterar a tripla mantém o mesmo ID. Os
+testes de reconciliação com a Silver verificam também os valores preservados.
+
+É importante distinguir três funções:
+
+| Elemento | Função no projeto | Limite |
+| --- | --- | --- |
+| `_source_sha256` | Checksum SHA-256 do conteúdo do arquivo, para conferir a versão recebida | A comparação exige uma referência confiável; não comprova sozinha quem publicou o arquivo |
+| `id_registro_credito` / `id_perfil_credito` | MD5 da tripla de origem para gerar identificadores técnicos compactos | Não é assinatura digital, segredo, autenticação ou prova de identidade |
+| Testes de unicidade, relacionamento e reconciliação | Conferir consistência dos dados e das associações | Não substituem controles de acesso ou proteção contra alteração maliciosa |
+
+**MD5 tem limitações criptográficas:** a RFC 6151 registra que ele não deve ser
+usado quando resistência a colisões é um requisito de segurança. Aqui sua função
+é gerar IDs técnicos no estudo; não o tratamos como mecanismo de proteção. Os
+testes verificam a unicidade nos dados presentes, sem garantir impossibilidade
+matemática de colisões ou resistência a um adversário. Uma evolução com esse
+requisito exigiria rever a estratégia de chave e migrar os vínculos de forma
+coordenada. [Referência: RFC 6151](https://www.rfc-editor.org/rfc/rfc6151.html).
+
+**Checksum não é autenticação:** comparar um hash com uma referência confiável
+ajuda a detectar mudanças no conteúdo. Se alguém puder substituir tanto o dado
+quanto o checksum registrado, a comparação isolada não assegura autenticidade.
+Uma assinatura digital ou um código de autenticação de mensagem (MAC), quando
+necessários, cumprem funções distintas. Não foram implementados por esta decisão
+de chave. [Referência: NIST SP 800-175B Rev. 1](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-175Br1.pdf).
+
+**Confidencialidade e autorização:** um ID em formato de hash não anonimiza os
+atributos financeiros nem funciona como senha ou token de acesso. No futuro
+relatório, conhecer a chave de um registro não deve conceder acesso aos seus
+dados. Se houver acesso por usuários, será necessário verificar a autorização
+para o registro solicitado; identificadores complexos não dispensam essa
+verificação. Esse cuidado previne referências diretas inseguras a objetos
+(IDOR — Insecure Direct Object Reference).
+[Referência: OWASP — prevenção de IDOR](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html).
+
+Essas considerações explicam a importância e o alcance da chave, sem afirmar
+que o pipeline já tenha autenticação, autorização por registro ou anonimização
+implementadas. A premissa de uma pessoa por linha continua sendo uma hipótese
+do estudo, sem comprovação de identidade real.
+
 ## Perfil e faixas de apresentação
 
 - **Idade:** até 29; 30–39; 40–49; 50–59; 60 anos ou mais.
@@ -92,9 +159,8 @@ python -m src.transformation.construir_gold
 ```
 
 O executor usa a configuração do `.env`, sem imprimir credenciais. Executa
-`dbt build` seleciona `dim_clientes`, `fct_contratos`, `agg_carteira` e
-`contexto_macro_mensal`, materializando as quatro tabelas e executando seus testes.
-Para testar as tabelas existentes:
+`dbt build --select path:models/gold`, materializando os cinco modelos
+implementados e executando seus testes. Para testar as tabelas existentes:
 
 ```bash
 python -m src.transformation.construir_gold --test
@@ -183,3 +249,96 @@ explicitamente. A tabela preserva todas as versões e não escolhe silenciosamen
 a mais recente. Não estabelece equivalência entre carteira brasileira, população
 Kaggle e probabilidade individual, nem garante disponibilidade histórica na
 competência de referência.
+
+## gold.abt_credito — base analítica para ML
+
+**Grão:** uma pessoa por registro elegível na versão selecionada, sob a premissa
+de estudo; a chave técnica continua sendo arquivo/versão/posição. A fonte é
+`silver.credito_validado`, com valores observados. A ABT não lê a fato ou a dimensão
+preenchida para construir seus preditores. Assim, preserva 887 nulos de emprego
+para imputação ajustada somente no treino. Isso é intencional e não desfaz o
+tratamento descritivo usado em BI.
+
+O `config.meta` do modelo em `schema.yml` identifica as listas de uso:
+
+- **12 candidatos a preditores:** idade, renda anual, moradia, emprego,
+  finalidade, montante, duração do histórico, histórico anterior de inadimplência,
+  proporção calculada, logs de renda/montante e interação proporção × consolidação.
+- **Alvo:** `flag_inadimplente`, isolado dos preditores.
+- **Chave:** `id_registro_credito`, fora de X.
+- **Grupo de avaliação:** `_grupo_avaliacao`, fora de X, sem uso do alvo no cálculo.
+- **Metadados:** origem, versão, posição e timestamp, fora de X.
+
+Não usar `SELECT *` como X. Juros, classificação, proporção original, parâmetros
+globais de imputação, scores e indicadores BCB não estão nas colunas candidatas.
+O histórico é aceito sob a premissa explícita de eventos anteriores conhecidos
+na solicitação, sem comprovação temporal por registro.
+
+As transformações são determinísticas, sem aprender estatísticas da amostra:
+`ln(1 + renda)`, `ln(1 + montante)` e proporção multiplicada pela flag de
+consolidação. Elas reproduzem as propostas do EDA, sem seleção definitiva de
+features ou comprovação de ganho preditivo. Não foi treinado modelo.
+
+### Grupos e prevenção de contaminação na avaliação
+
+`_grupo_avaliacao` é uma assinatura dos oito preditores de base, sem alvo,
+identificadores ou dados de precificação. Preditores numéricos são normalizados
+para que 4 e 4,0 não criem assinaturas diferentes. As quatro derivadas são
+funções desses mesmos componentes. Os testes conferem consistência entre
+assinaturas e vetores de base.
+
+Vetores repetidos permanecem na ABT, inclusive com alvos diferentes. Na futura
+divisão, investigar esses grupos e impedir sobreposição entre treino e avaliação;
+uma divisão estratificada simples, sozinha, não garante essa separação.
+A assinatura não identifica pessoas. Embora o estudo assuma uma pessoa por linha,
+a ausência de ID real impede verificar independentemente essa hipótese ou
+garantir independência por indivíduo em uma aplicação real.
+
+A EDA já examinou os rótulos da amostra inteira. A avaliação futura deve reconhecer
+essa limitação, congelar decisões antes de avaliar e preferir dados externos ainda
+não analisados para validação independente. A ausência de datas/horizonte do alvo
+continua impedindo certificar disponibilidade temporal. Os candidatos são
+condicionais, não um conjunto aprovado para decisão real de crédito.
+
+## Estado da etapa 4 e próximos passos
+
+**Entrega da etapa 4 revisada em 16/12/2026:** dimensão, fato, agregação adaptada,
+contexto macroeconômico separado e ABT foram revisados. Na revalidação final,
+os 125 testes Gold passaram, sem falhas, avisos ou testes ignorados. Permanecem
+as premissas e limitações de fonte documentadas nesta seção e no README.
+
+Na execução completa de 11/12/2026, os **cinco modelos** foram materializados
+e os **125 testes de dados passaram**, sem falhas, avisos ou testes ignorados.
+As quatro fórmulas derivadas da ABT foram comparadas numericamente às funções
+do notebook EDA 2, com tolerância de 1e-12, e coincidiram.
+
+| Tabela | Linhas |
+| --- | ---: |
+| `gold.dim_clientes` | 32.409 |
+| `gold.fct_contratos` | 32.409 |
+| `gold.agg_carteira` | 1 |
+| `gold.contexto_macro_mensal` | 216 |
+| `gold.abt_credito` | 32.409 |
+
+O agregado da versão analisada contém 7.088 registros inadimplentes, taxa de
+21,870468%, soma de montantes de 310.882.900 e ticket médio de 9.592,486655,
+na moeda não documentada da fonte. O montante dos registros inadimplentes soma
+76.933.675; não corresponde a saldo ou perda. Não há registros com score.
+
+A ABT preserva 887 ausências de emprego e os 28 grupos repetidos de preditores
+(56 registros), um com alvos distintos, já identificados na auditoria. A assinatura
+permite tratá-los no desenho da avaliação sem excluir registros agora.
+
+Os testes cobrem chaves, referências entre dimensão/fato/ABT, domínios,
+conservação dos dados com a Silver, agregação financeira, fronteiras das faixas,
+ausência de score inventado, colunas permitidas na ABT e consistência dos grupos.
+O artefato `dbt_project/target/run_results.json` é gerado pela execução e não é
+versionado. Os 75 testes Silver continuam disponíveis no executor dessa camada;
+não se confundem com os 125 executados nesta construção Gold.
+
+Os cinco modelos Gold implementam os produtos compatíveis com a fonte atual.
+A agregação mensal real e o enriquecimento histórico BCB não foram executados;
+foram adaptados para agregado por versão e contexto BCB separado, respectivamente.
+
+O modelo preditivo, sua divisão de treino/avaliação, o ajuste de pré-processamento,
+o preenchimento do score e o relatório final permanecem para as próximas etapas.
