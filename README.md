@@ -18,18 +18,52 @@ Fluxo previsto: CSV de risco de crédito do Kaggle e indicadores oficiais do Ban
 
 ### Condições para o enriquecimento macroeconômico
 
-**Decisão de escopo:** o `LEFT JOIN` histórico entre contratos e indicadores BCB
-não será realizado na implementação atual. A base escolhida, **Credit Risk
-Dataset**, não contém datas contratuais para determinar a competência de cada
-registro. Os indicadores BCB serão mantidos separados para contexto do relatório.
+A proposta inicial era associar a cada registro de crédito os indicadores
+macroeconômicos de sua **competência**, isto é, seu mês de referência. Por exemplo,
+um empréstimo contratado em março de 2022 receberia a Selic, o IPCA e o indicador
+de inadimplência correspondentes àquele mês. O `LEFT JOIN` (junção à esquerda)
+preservaria os registros de crédito, acrescentando os indicadores quando houvesse
+correspondência temporal.
+
+**Resultado da verificação:** o **Credit Risk Dataset**, escolhido para este
+projeto, não contém data de contratação ou competência dos registros. As datas
+das séries BCB identificam o período dos indicadores; a data de download ou
+ingestão identifica uma operação técnica. Nenhuma delas permite descobrir quando
+cada empréstimo foi contratado. Essa limitação já foi identificada na exploração
+e não representa uma verificação ainda pendente.
+
+**Decisão adotada:** o enriquecimento histórico por `LEFT JOIN` com o BCB não
+será realizado na implementação atual. O uso das fontes fica organizado assim:
+
+- **Risco individual:** os atributos da base de crédito serão usados na análise
+  e na construção do modelo, respeitando as decisões sobre disponibilidade e
+  prevenção de vazamento de dados.
+- **Contexto econômico:** Selic, IPCA e inadimplência da carteira total do BCB
+  serão apresentados separadamente no relatório, com o período de referência
+  explícito. Não serão usados como características históricas dos contratos
+  nem como preditores do modelo atual.
+
+Não serão atribuídos aos contratos o mês do download, da ingestão ou um mês
+arbitrário como se fossem datas reais. Se essa integração for retomada, será
+necessária uma fonte com datas e vínculo confiável com os registros. Para uso
+preditivo, também será preciso verificar quando os indicadores foram publicados
+e quais versões estavam disponíveis na decisão: competência mensal não comprova
+disponibilidade naquele instante.
+
 A alternativa **Home Credit Default Risk** (`application_train.csv` + `bureau.csv`)
-foi sugerida para praticar `JOIN` com histórico de crédito externo, mas não foi
-adotada. Esse vínculo entre arquivos é distinto do enriquecimento temporal com
-o BCB. Veja a [decisão detalhada](docs/enriquecimento_macro_silver.md).
+foi sugerida para praticar uma junção com histórico externo de crédito, mas não
+foi adotada. Essa associação entre arquivos tem finalidade diferente da junção
+temporal com o BCB e não resolve automaticamente a falta de datas da base escolhida.
 
-Na exploração inicial, verificar se a base contém datas reais de referência dos registros. A integração na Silver depende de compatibilidade temporal e de informações disponíveis na data da previsão. Se essas datas não existirem, não atribuir safras fictícias como se fossem observadas: documentar a limitação e definir o uso dos indicadores como contexto do relatório, ou explicitar uma simulação didática antes de implementá-la.
+Por fim, **inadimplência nacional e risco individual são medidas distintas**.
+A série BCB `21082` descreve a inadimplência da carteira total, incluindo recursos
+livres e direcionados; não equivale à probabilidade de inadimplência prevista
+para um cliente. Sua interpretação exige considerar conceitos, períodos,
+populações e unidades. Não foi comprovado que o dataset do Kaggle represente
+uma carteira brasileira, portanto a apresentação conjunta no relatório não
+implica comparação direta ou equivalência entre essas populações.
 
-A comparação com indicadores nacionais também exige verificar se conceitos de inadimplência, períodos, população e unidades são compatíveis. Uma taxa agregada de mercado não equivale à probabilidade individual prevista pelo modelo. A escolha das fontes não confirma, por si só, que o dataset represente uma carteira brasileira.
+Veja a [decisão detalhada](docs/enriquecimento_macro_silver.md).
 
 ## Stack tecnológica escolhida
 
@@ -177,6 +211,135 @@ com motivo e linhagem. A base `credito_validado` tem 32.409 registros. As decis�
 A proporção original é preservada. `credito_validado` acrescenta
 `emprestimo_renda_proporcao_calculada` (montante dividido pela renda anual positiva)
 e um indicador técnico de divergência com a fonte, também propagados à view imputada.
+
+## Etapa 4 — Gold: premissas iniciais de negócio
+
+Premissas acordadas em 11/12/2026 para as views de consumo analítico e a futura
+ABT — Analytical Base Table (Tabela de Base Analítica). Esta seção define regras
+para a implementação; não significa que as views Gold ou o modelo já existam.
+
+### Taxa de inadimplência observada
+
+```text
+taxa_inadimplencia_pct =
+    (registros com status_inadimplencia = 1 / registros com alvo válido) × 100
+```
+
+O alvo válido tem código `0` ou `1`. A métrica descreve a frequência de
+inadimplência no recorte analisado, calculada a partir do desfecho observado,
+e não de probabilidades previstas. Não há informação suficiente para distinguir
+contratos ativos/encerrados ou interpretar o indicador como taxa mensal.
+Denominador zero resulta em `NULL`, sem assumir taxa zero.
+
+Para este estudo, adotamos a premissa de que cada linha elegível da base tratada
+representa uma pessoa/cliente distinta dentro da versão selecionada. Assim,
+as contagens de registros também são interpretadas como contagens de clientes
+sob essa hipótese. A fonte não tem ID real nem informações complementares para
+comprovar a unicidade por pessoa; a chave permanece técnica e versões diferentes
+não devem ser somadas para contar clientes únicos.
+
+### Proporção entre empréstimo e renda anual
+
+```text
+emprestimo_renda_proporcao_calculada = valor_emprestimo / renda_anual
+```
+
+Reutilizar a coluna calculada da Silver. Por exemplo, um montante de 10.000
+e renda anual de 50.000 resultam em razão `0,20`, equivalente a `20%` na
+apresentação. A moeda da fonte não está documentada.
+
+O indicador é uma relação entre montante e renda anual, frequentemente chamada
+de Loan-to-Income Ratio. Não mede comprometimento mensal com parcelas ou renda
+disponível: faltam prazo, prestação, despesas e demais dívidas. A versão percentual
+é apenas outra escala da mesma informação, sem duplicação automática no ML.
+Renda ausente, zero ou negativa impede o cálculo e deve produzir `NULL` com
+tratamento de qualidade explícito, sem divisão inválida ou substituição por zero.
+
+### Faixas de risco e recomendações sugeridas
+
+Adotar inicialmente os intervalos abaixo como **política didática parametrizável**,
+com `p` representando a probabilidade estimada pelo modelo para a classe
+inadimplente (`1`), na escala de `0` a `1`.
+
+| Condição | Faixa de risco | Recomendação sugerida |
+| --- | --- | --- |
+| `0 ≤ p < 0,20` | Baixo | Aprovar |
+| `0,20 ≤ p < 0,50` | Médio | Revisão manual / avaliar ajuste de taxa |
+| `0,50 ≤ p ≤ 1` | Alto | Negar crédito |
+
+Os intervalos não se sobrepõem: `p = 0,20` pertence ao médio risco e `p = 0,50`
+ao alto risco. As recomendações representam o cenário didático do projeto,
+sem executar aprovação, alteração de juros ou recusa real.
+
+Esses cortes não são padrões universais ou limites já validados. Após o treino,
+será necessário avaliar desempenho, qualidade das probabilidades e custos dos
+erros antes de confirmar ou ajustar a política, sem otimização no teste final.
+Veja a [referência sobre limiares de decisão](https://scikit-learn.org/stable/modules/classification_threshold.html).
+
+### Registros sem score e separação entre etapas
+
+Na etapa 4, as views podem calcular as métricas observadas e preparar as entradas
+do modelo. As faixas de risco e recomendações dependem da futura saída do modelo.
+Enquanto não houver score, `p` permanece `NULL` e a classificação/recomendação
+deve indicar **não avaliado**, sem converter ausência em baixo risco. Scores
+fora de `[0,1]` ou não finitos devem ser sinalizados como inválidos.
+
+Não usar `loan_status`/`status_inadimplencia`, classificação do credor ou taxa
+de inadimplência de um segmento como substitutos da probabilidade individual.
+O alvo permanece separado dos preditores. A Gold destinada ao ML deve preservar
+valores observados para ajustar imputação no treino; a view preenchida da Silver
+continua adequada ao consumo descritivo. O BCB permanece como contexto separado,
+conforme a decisão de enriquecimento macroeconômico.
+
+### Modelos Gold implementados
+
+`gold.dim_clientes` é uma tabela derivada de `silver.credito_imputado_analise`,
+com perfil e faixas de idade/renda, moradia, emprego e histórico de crédito.
+O grão adotado é **uma pessoa por linha elegível na versão selecionada**, como
+premissa para a base de estudo, sem comprovação de identidade real na fonte.
+A chave técnica `id_perfil_credito` e os metadados permitem rastrear cada perfil.
+
+O projeto também cria `id_registro_credito` para vincular o registro entre ABT,
+fato e futuro score/relatório. A chave compacta simplifica os relacionamentos;
+a tripla de origem poderia cumprir essa função diretamente. Seu papel e seus
+limites de cibersegurança estão no [guia da Gold](docs/gold.md): hashes não
+substituem autenticação, autorização, anonimização ou conferência dos valores.
+
+Para construir a tabela e executar seus testes:
+
+```bash
+python -m src.transformation.construir_gold
+```
+
+O executor constrói os cinco modelos Gold e executa seus testes:
+
+| Modelo | Grão e uso |
+| --- | --- |
+| `gold.dim_clientes` | Perfil de uma pessoa por linha elegível na versão selecionada, sob a premissa de estudo |
+| `gold.fct_contratos` | Registro de crédito com métricas financeiras, alvo e vínculo técnico ao perfil |
+| `gold.agg_carteira` | Métricas agregadas por arquivo/versão, sem competência mensal fictícia |
+| `gold.contexto_macro_mensal` | Observação BCB por série, referência e origem; contexto separado dos contratos |
+| `gold.abt_credito` | Registro com 12 candidatos a features, alvo separado e valores observados para ML |
+
+`agg_carteira` adapta a proposta de `agg_carteira_mensal`: a fonte não tem datas
+contratuais para calcular métricas mensais reais. A soma dos montantes dos
+registros inadimplentes é descritiva, sem representar saldo devedor ou perda
+esperada. Na fato, a probabilidade permanece `NULL` e a faixa/recomendação
+permanece “Não avaliado” enquanto não houver modelo.
+
+A ABT não recebe a imputação global do consumo BI: preserva os nulos de emprego
+para ajuste no treino. O `config.meta` em `dbt_project/models/gold/schema.yml`
+declara os 12 candidatos, o alvo e o grupo de avaliação. Metadados e grupo não
+devem ser incluídos automaticamente como preditores.
+
+Na execução de 11/12/2026, os cinco modelos foram construídos e **125 testes
+passaram**, sem falhas. Dimensão, fato e ABT têm 32.409 registros cada;
+o agregado tem uma linha e o contexto BCB, 216 observações.
+O [guia da Gold](docs/gold.md) detalha o grão, as métricas, a execução e as limitações.
+
+**Entrega da etapa 4 revisada em 16/12/2026:** os cinco modelos foram revisados
+e os 125 testes Gold novamente aprovados. Treinamento, avaliação do modelo,
+preenchimento dos scores e relatório final ficam para as próximas etapas.
 
 ## Continuidade no VS Code
 

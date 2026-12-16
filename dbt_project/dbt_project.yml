@@ -12,3 +12,6 @@ models:
   risco_credito:
     silver:
       +materialized: view
+    gold:
+      +materialized: table
+      +schema: gold

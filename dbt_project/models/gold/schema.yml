@@ -1,0 +1,503 @@
+version: 2
+models:
+- name: dim_clientes
+  description: 'Premissa de estudo: uma pessoa por linha elegível na versão selecionada.
+    Perfil identificado tecnicamente por arquivo/versão/posição; identidade real não
+    comprovada na fonte. Consumo BI da Silver imputada.'
+  columns:
+  - name: id_perfil_credito
+    description: Chave técnica do perfil considerado um cliente sob a premissa de
+      estudo, não identificador real de pessoa.
+    data_tests:
+    - not_null
+    - unique
+  - name: idade_anos
+    description: Idade na unidade da fonte, em anos.
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+          maximo: 122
+  - name: faixa_etaria
+    description: Faixas descritivas do EDA, fechadas à direita.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Até 29 anos
+          - 30–39 anos
+          - 40–49 anos
+          - 50–59 anos
+          - 60 anos ou mais
+  - name: renda_anual
+    description: Renda anual na moeda não documentada da fonte.
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: faixa_renda_anual
+    description: Faixas descritivas fixas de renda anual.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Até 25.000
+          - '> 25.000 a 50.000'
+          - '> 50.000 a 75.000'
+          - '> 75.000 a 100.000'
+          - '> 100.000'
+  - name: situacao_moradia
+    description: Código de moradia preservado da Silver.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+  - name: situacao_moradia_descricao
+    description: Descrição de apresentação em português.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Aluguel
+          - Imóvel com hipoteca
+          - Imóvel próprio
+          - Outra situação
+  - name: tempo_emprego_anos
+    description: Tempo de emprego para BI, incluindo preenchimentos por mediana.
+    data_tests:
+    - not_null
+  - name: tempo_emprego_anos_observado
+    description: Valor observado; NULL preservado quando ausente na fonte.
+  - name: tempo_emprego_imputado
+    description: Sinaliza emprego preenchido pela mediana.
+    data_tests:
+    - not_null
+  - name: mediana_emprego_referencia
+    description: Mediana por arquivo/versão usada na imputação descritiva.
+    data_tests:
+    - not_null
+  - name: tempo_historico_credito_anos
+    description: Duração do histórico de crédito em anos, conforme interpretação do
+      projeto.
+    data_tests:
+    - not_null
+  - name: historico_inadimplencia
+    description: 'Código original de histórico anterior: N ou Y; temporalidade individual
+      não comprovada.'
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+  - name: historico_inadimplencia_descricao
+    description: Descrição Sim/Não para o histórico, sem confundir com o alvo atual.
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Não
+          - Sim
+  - name: _ingested_at
+    description: Timestamp da ingestão, não data contratual.
+    data_tests:
+    - not_null
+  - name: _source_file
+    description: Arquivo de origem.
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    description: Checksum da versão do arquivo.
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    description: Posição original do representante deduplicado.
+    data_tests:
+    - not_null
+  - name: _quantidade_ocorrencias
+    description: Ocorrências da origem representadas; não quantidade de contratos
+      de um cliente.
+    data_tests:
+    - not_null
+  - name: _posicoes_origem
+    description: Lista das posições representadas para rastreabilidade.
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+- name: fct_contratos
+  description: Um registro de crédito elegível, ligado ao perfil técnico. Métricas
+    descritivas, sem BCB ou score inventado.
+  columns:
+  - name: id_registro_credito
+    data_tests:
+    - not_null
+    - unique
+  - name: id_perfil_credito
+    data_tests:
+    - not_null
+    - unique
+    - relationships:
+        arguments:
+          to: ref('dim_clientes')
+          field: id_perfil_credito
+  - name: finalidade_emprestimo
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: &id001
+          - EDUCATION
+          - MEDICAL
+          - VENTURE
+          - PERSONAL
+          - DEBTCONSOLIDATION
+          - HOMEIMPROVEMENT
+          quote: true
+  - name: finalidade_emprestimo_descricao
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Educação
+          - Despesas médicas
+          - Empreendimento
+          - Pessoal
+          - Consolidação de dívidas
+          - Melhoria do imóvel
+          quote: true
+  - name: valor_emprestimo
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: taxa_juros_percentual
+    data_tests:
+    - not_null
+  - name: taxa_juros_percentual_observada
+  - name: taxa_juros_imputada
+    data_tests:
+    - not_null
+  - name: mediana_juros_referencia
+    data_tests:
+    - not_null
+  - name: classificacao_emprestimo
+    data_tests:
+    - not_null
+  - name: emprestimo_renda_proporcao
+    data_tests:
+    - not_null
+  - name: emprestimo_renda_proporcao_calculada
+    data_tests:
+    - not_null
+  - name: emprestimo_renda_percentual
+    data_tests:
+    - not_null
+  - name: _proporcao_renda_divergente
+    data_tests:
+    - not_null
+  - name: flag_inadimplente
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+  - name: probabilidade_inadimplencia
+    description: NULL enquanto não existir saída de modelo; não substituir pelo alvo.
+  - name: faixa_risco
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Não avaliado
+          quote: true
+  - name: recomendacao_sugerida
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Não avaliado
+          quote: true
+  - name: _ingested_at
+    data_tests:
+    - not_null
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    data_tests:
+    - not_null
+  - name: _quantidade_ocorrencias
+    data_tests:
+    - not_null
+  - name: _posicoes_origem
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
+- name: agg_carteira
+  description: Agregado por arquivo e versão. Sem periodicidade mensal por ausência
+    de datas contratuais.
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: quantidade_registros
+    data_tests:
+    - not_null
+  - name: quantidade_alvos_validos
+    data_tests:
+    - not_null
+  - name: quantidade_inadimplentes
+    data_tests:
+    - not_null
+  - name: valor_total_emprestimos
+    data_tests:
+    - not_null
+  - name: ticket_medio
+    data_tests:
+    - not_null
+  - name: taxa_inadimplencia_percentual
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          maximo: 100
+  - name: valor_emprestimos_inadimplentes
+    data_tests:
+    - not_null
+  - name: quantidade_com_score
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+- name: contexto_macro_mensal
+  description: Indicadores BCB mensais separados dos contratos. Preserva arquivo,
+    versão e referência.
+  columns:
+  - name: id_observacao_macro
+    data_tests:
+    - not_null
+    - unique
+  - name: codigo_serie
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - 4390
+          - 433
+          - 21082
+          quote: false
+  - name: indicador
+    data_tests:
+    - not_null
+  - name: unidade
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - '% a.m.'
+          - '%'
+          quote: true
+  - name: data_referencia
+    data_tests:
+    - not_null
+  - name: valor_indicador_percentual
+    data_tests:
+    - not_null
+    - faixa_numerica: {}
+  - name: _ingested_at
+    data_tests:
+    - not_null
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - codigo_serie
+        - data_referencia
+- name: abt_credito
+  description: 'ABT de candidatos condicionais: valores observados, alvo separado
+    e grupo de avaliação sem alvo.'
+  config:
+    meta:
+      feature_columns:
+      - idade_anos
+      - renda_anual
+      - situacao_moradia
+      - tempo_emprego_anos
+      - finalidade_emprestimo
+      - valor_emprestimo
+      - tempo_historico_credito_anos
+      - historico_inadimplencia
+      - emprestimo_renda_proporcao_calculada
+      - renda_anual_log1p
+      - valor_emprestimo_log1p
+      - proporcao_x_consolidacao
+      target_column: flag_inadimplente
+      group_column: _grupo_avaliacao
+      key_column: id_registro_credito
+      source_model: credito_validado
+      historico_inadimplencia_premissa: Eventos anteriores conhecidos na solicitação;
+        temporalidade individual não comprovada.
+  columns:
+  - name: id_registro_credito
+    data_tests:
+    - not_null
+    - unique
+    - relationships:
+        arguments:
+          to: ref('fct_contratos')
+          field: id_registro_credito
+  - name: _grupo_avaliacao
+    description: Assinatura dos preditores de base, sem alvo; não identifica pessoas
+      e não entra em X.
+    data_tests:
+    - not_null
+  - name: idade_anos
+    data_tests:
+    - not_null
+  - name: renda_anual
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: situacao_moradia
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - RENT
+          - MORTGAGE
+          - OWN
+          - OTHER
+          quote: true
+  - name: tempo_emprego_anos
+  - name: finalidade_emprestimo
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values: *id001
+          quote: true
+  - name: valor_emprestimo
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: tempo_historico_credito_anos
+    data_tests:
+    - not_null
+  - name: historico_inadimplencia
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - N
+          - Y
+          quote: true
+  - name: emprestimo_renda_proporcao_calculada
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          minimo_inclusivo: false
+  - name: renda_anual_log1p
+    data_tests:
+    - not_null
+  - name: valor_emprestimo_log1p
+    data_tests:
+    - not_null
+  - name: proporcao_x_consolidacao
+    data_tests:
+    - not_null
+  - name: flag_inadimplente
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - 0
+          - 1
+          quote: false
+  - name: _ingested_at
+    data_tests:
+    - not_null
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: _source_row_number
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
+        - _source_row_number
