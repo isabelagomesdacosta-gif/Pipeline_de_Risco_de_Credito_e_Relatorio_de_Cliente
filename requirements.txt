@@ -25,3 +25,6 @@ imbalanced-learn==0.14.2
 scipy==1.17.1
 joblib==1.6.0
 threadpoolctl==3.8.0
+
+# Conferência e capturas dos relatórios PDF
+PyMuPDF==2.2

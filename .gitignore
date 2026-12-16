@@ -18,6 +18,9 @@ kaggle.json
 # Artefatos ML, modelos serializados e previsoes por registro
 artifacts/ml/
 
+# Relatórios individuais e PDFs gerados (capturas de demonstração ficam em docs/images)
+output/
+
 # Artefatos locais de execução do dbt
 dbt_project/target/
 dbt_project/logs/
