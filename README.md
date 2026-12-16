@@ -246,6 +246,21 @@ conforme a decisão de escopo.
 O executor Gold constrói e testa a dimensão, a fato e o contexto macroeconômico.
 Veja os campos e as limitações no [guia da Gold](docs/gold.md).
 
+### Agregação da carteira por versão
+
+`gold.agg_carteira` agrega a fato por arquivo e checksum da versão, com volume
+emprestado, ticket médio, quantidade de inadimplentes e taxa observada.
+Ela adapta a proposta de `agg_carteira_mensal`: a fonte não tem datas contratuais
+para produzir uma série mensal real.
+
+Na versão analisada, são 32.409 registros, 7.088 inadimplentes e taxa de 21,87%.
+O volume total é 310.882.900 e o ticket médio, 9.592,49, na moeda não documentada
+da fonte. O montante associado aos registros inadimplentes soma 76.933.675;
+essa medida não representa saldo devedor atual ou perda esperada.
+
+Os testes reconciliam contagens e valores diretamente com a Silver.
+Veja o [guia da Gold](docs/gold.md) para as fórmulas e limitações.
+
 ## Continuidade no VS Code
 
 - A pasta local está vinculada ao repositório GitHub e a branch `main` acompanha `origin/main`.

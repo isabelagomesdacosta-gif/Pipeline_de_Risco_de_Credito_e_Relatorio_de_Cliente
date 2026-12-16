@@ -92,8 +92,8 @@ python -m src.transformation.construir_gold
 ```
 
 O executor usa a configuração do `.env`, sem imprimir credenciais. Executa
-`dbt build` seleciona `dim_clientes`, `fct_contratos` e
-`contexto_macro_mensal`, materializando as três tabelas e executando seus testes.
+`dbt build` seleciona `dim_clientes`, `fct_contratos`, `agg_carteira` e
+`contexto_macro_mensal`, materializando as quatro tabelas e executando seus testes.
 Para testar as tabelas existentes:
 
 ```bash
@@ -144,6 +144,31 @@ existir saída de modelo, `probabilidade_inadimplencia` é `NULL`, e `faixa_risc
 e `recomendacao_sugerida` são “Não avaliado”. O alvo observado não substitui o
 score. Os limites 0,20/0,50 acordados no README serão aplicados quando houver
 probabilidades válidas, numa entrega futura.
+
+## gold.agg_carteira — adaptação da agregação mensal
+
+Sem datas de contratação, não é possível construir a série mensal de crédito
+proposta no enunciado. Implementamos `agg_carteira`, com **uma linha por arquivo
+e versão**, em vez de criar `agg_carteira_mensal` com datas técnicas ou fictícias.
+Essa adaptação mantém a utilidade analítica e explicita a limitação temporal.
+
+| Métrica | Interpretação |
+| --- | --- |
+| `quantidade_registros` | Registros elegíveis; interpretados como clientes sob a premissa de uma pessoa por linha na versão selecionada |
+| `quantidade_alvos_validos` | Denominador com rótulo 0 ou 1 |
+| `quantidade_inadimplentes` | Registros com rótulo 1 |
+| `valor_total_emprestimos` | Soma dos montantes da fonte |
+| `ticket_medio` | Média dos montantes dos registros elegíveis |
+| `taxa_inadimplencia_percentual` | 100 × inadimplentes / alvos válidos; `NULL` se denominador zero |
+| `valor_emprestimos_inadimplentes` | Soma dos montantes da fonte cujo rótulo é 1 |
+| `quantidade_com_score` | Registros com probabilidade disponível; zero nesta entrega |
+
+O montante dos registros inadimplentes não é saldo devedor atual, exposição no
+momento do default (EAD) ou perda esperada. A base não contém saldo, pagamentos,
+recuperação ou severidade de perda para estimar essas grandezas. Não se atribui
+“exposição ao risco” a essa soma como se fosse uma medida regulatória.
+A moeda permanece não documentada. Não somar versões da mesma base como se
+fossem carteiras independentes.
 
 ## gold.contexto_macro_mensal — referência econômica separada
 

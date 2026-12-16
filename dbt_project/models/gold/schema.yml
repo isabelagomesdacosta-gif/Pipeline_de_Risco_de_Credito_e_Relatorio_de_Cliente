@@ -270,6 +270,50 @@ models:
         - _source_file
         - _source_sha256
         - _source_row_number
+- name: agg_carteira
+  description: Agregado por arquivo e versão. Sem periodicidade mensal por ausência
+    de datas contratuais.
+  columns:
+  - name: _source_file
+    data_tests:
+    - not_null
+  - name: _source_sha256
+    data_tests:
+    - not_null
+  - name: quantidade_registros
+    data_tests:
+    - not_null
+  - name: quantidade_alvos_validos
+    data_tests:
+    - not_null
+  - name: quantidade_inadimplentes
+    data_tests:
+    - not_null
+  - name: valor_total_emprestimos
+    data_tests:
+    - not_null
+  - name: ticket_medio
+    data_tests:
+    - not_null
+  - name: taxa_inadimplencia_percentual
+    data_tests:
+    - not_null
+    - faixa_numerica:
+        arguments:
+          minimo: 0
+          maximo: 100
+  - name: valor_emprestimos_inadimplentes
+    data_tests:
+    - not_null
+  - name: quantidade_com_score
+    data_tests:
+    - not_null
+  data_tests:
+  - unique_composta:
+      arguments:
+        colunas:
+        - _source_file
+        - _source_sha256
 - name: contexto_macro_mensal
   description: Indicadores BCB mensais separados dos contratos. Preserva arquivo,
     versão e referência.
